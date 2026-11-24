@@ -1,5 +1,6 @@
 const CACHE_NAME = 'orbittask-cache-v3';
 const STATIC_CACHE_NAME = 'orbittask-static-v1';
+const MAX_APP_ENTRIES = 60;
 const MAX_STATIC_ENTRIES = 150;
 
 async function trimCache(cacheName, maxEntries) {
@@ -88,9 +89,13 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+        // Skip parameterized URLs (e.g. ?_rsc=…, /share?url=…) so the cache doesn't grow unboundedly.
+        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic' && !url.search) {
           const clone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          caches.open(CACHE_NAME).then(async (cache) => {
+            await cache.put(event.request, clone);
+            await trimCache(CACHE_NAME, MAX_APP_ENTRIES);
+          });
         }
         return networkResponse;
       })

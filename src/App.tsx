@@ -559,9 +559,9 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
           activity={viewingActivity}
           onClose={() => setViewingActivityId(null)}
           onSave={handleUpdateActivity}
-          onEdit={() => {
+          onEdit={(latest) => {
             setViewingActivityId(null);
-            handleEditActivity(viewingActivity);
+            handleEditActivity(latest);
           }}
         />
       )}

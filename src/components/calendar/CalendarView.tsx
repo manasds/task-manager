@@ -215,8 +215,8 @@ export interface CalendarViewProps {
   onEditActivity: (activity: Activity) => void;
   onViewActivity: (activity: Activity) => void;
   onStartFocus: (activity: Activity) => void;
-  /** New activity on `date` ('YYYY-MM-DD') at `time` ('HH:MM'). */
-  onCreateActivity: (date: string, time: string) => void;
+  /** New activity on `date` ('YYYY-MM-DD') at optional `time` ('HH:MM'). */
+  onCreateActivity: (date: string, time?: string) => void;
   onToast: (message: string) => void;
 }
 
@@ -559,6 +559,7 @@ export function CalendarView({
                   }}
                   onAddToDay={addTaskToDay}
                   onOpenItem={openTask}
+                  onCreate={() => onCreateActivity(selectedDate)}
                   onPrevDay={() => step(-1)}
                   onNextDay={() => step(1)}
                 />
@@ -634,14 +635,17 @@ export function CalendarView({
           onClose={closePopover}
           onEdit={() => {
             closePopover();
+            setRailSheetOpen(false);
             onEditActivity(selectedActivity);
           }}
           onDelete={() => {
             closePopover();
+            setRailSheetOpen(false);
             onDeleteActivity(selectedActivity.id);
           }}
           onStartFocus={() => {
             closePopover();
+            setRailSheetOpen(false);
             onStartFocus(selectedActivity);
           }}
           onUnschedule={() => {

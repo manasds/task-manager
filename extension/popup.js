@@ -129,14 +129,15 @@ $('url').addEventListener('input', () => {
 async function start() {
   say('');
   const { token } = await getSettings();
-  const pending = await takePendingLink();
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
   if (!token) {
     show('signed-out');
 
     return;
   }
+
+  const pending = await takePendingLink();
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
   try {
     await showForm(tab, pending);

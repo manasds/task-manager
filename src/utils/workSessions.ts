@@ -202,9 +202,12 @@ export function datesWithLoggedMinutes(activities: Activity[]): Set<string> {
     if (untimedMinutes(activity) > 0) dates.add(activity.date);
 
     for (const session of activity.workSessions ?? []) {
-      for (const date of [sessionDate(session), sessionEndDate(session)]) {
-        if (sessionMinutesOnDate(session, date) > 0) dates.add(date);
-      }
+      const startDate = sessionDate(session);
+      const endDate = sessionEndDate(session);
+
+      if (sessionMinutesOnDate(session, startDate) > 0) dates.add(startDate);
+
+      if (endDate !== startDate && sessionMinutesOnDate(session, endDate) > 0) dates.add(endDate);
     }
   }
 
@@ -214,12 +217,18 @@ export function datesWithLoggedMinutes(activities: Activity[]): Set<string> {
 /** Timed minutes per local hour of day (index 0-23), summed across the given dates. */
 export function focusMinutesByHour(activities: Activity[], dates: string[]): number[] {
   const buckets = Array.from({ length: 24 }, () => 0);
+  const dayStarts = new Map(dates.map((date) => [date, parseLocalDate(date)]));
 
-  for (const date of dates) {
-    const dayStart = parseLocalDate(date);
+  for (const activity of activities) {
+    for (const session of activity.workSessions ?? []) {
+      const startDate = sessionDate(session);
+      const endDate = sessionEndDate(session);
+      const candidateDates = endDate === startDate ? [startDate] : [startDate, endDate];
 
-    for (const activity of activities) {
-      for (const session of activity.workSessions ?? []) {
+      for (const date of candidateDates) {
+        const dayStart = dayStarts.get(date);
+
+        if (!dayStart) continue;
         const clipped = clipSessionToDate(session, date);
 
         if (!clipped) continue;

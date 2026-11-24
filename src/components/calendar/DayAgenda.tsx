@@ -2,7 +2,7 @@
 
 import { useRef, type TouchEvent } from 'react';
 import { differenceInMinutes, format } from 'date-fns';
-import { Clock } from 'lucide-react';
+import { Clock, Plus } from 'lucide-react';
 import { formatRange } from '@/lib/calendar/layout';
 import { CALENDAR_TYPES, PRIORITY_LABELS } from '@/lib/calendar/theme';
 import type { CalendarItem, UnscheduledItem } from '@/lib/calendar/types';
@@ -21,6 +21,8 @@ export interface DayAgendaProps {
   onSchedule: (activityId: string, time: string) => void;
   onAddToDay: (activityId: string) => void;
   onOpenItem: (activityId: string) => void;
+  /** Create a new task on this day. */
+  onCreate: () => void;
   /** Swipe left / right to change day. */
   onPrevDay: () => void;
   onNextDay: () => void;
@@ -43,7 +45,7 @@ function AgendaRow({
 }) {
   const theme = CALENDAR_TYPES[item.type];
   const logged = item.kind === 'logged';
-  const minutes = differenceInMinutes(item.end, item.start);
+  const minutes = (logged ? item.minutes : undefined) ?? differenceInMinutes(item.end, item.start);
   const range = formatRange(item.start, item.end);
 
   const cardStyle: React.CSSProperties = logged
@@ -194,6 +196,7 @@ export function DayAgenda({
   onSchedule,
   onAddToDay,
   onOpenItem,
+  onCreate,
   onPrevDay,
   onNextDay,
 }: DayAgendaProps) {
@@ -250,7 +253,27 @@ export function DayAgenda({
         <section aria-label="Schedule" className="flex min-h-[40dvh] flex-col gap-1">
           {rows}
           {sorted.length === 0 && (
-            <p className="my-auto py-6 text-center text-[13px] text-slate-500">Nothing scheduled. Pick a time for a task below.</p>
+            <div className="my-auto flex flex-col items-center gap-3 py-6 text-center">
+              <p className="text-[13px] text-slate-500">Nothing scheduled on this day.</p>
+              <button
+                type="button"
+                onClick={onCreate}
+                className="btn-paper inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium"
+              >
+                <Plus className="size-4" aria-hidden />
+                Add task
+              </button>
+            </div>
+          )}
+          {sorted.length > 0 && (
+            <button
+              type="button"
+              onClick={onCreate}
+              className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-slate-200 text-[13px] font-medium text-slate-500 active:bg-slate-50"
+            >
+              <Plus className="size-4" aria-hidden />
+              Add task
+            </button>
           )}
         </section>
 

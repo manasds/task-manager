@@ -103,10 +103,21 @@ function groupBySection(tiles: CanvasTile[]): Map<string, CanvasTile[]> {
   return groups;
 }
 
+/** Count tiles in each section without sorting. */
+function sectionCounts(tiles: CanvasTile[]): Map<string, number> {
+  const counts = new Map<string, number>();
+
+  for (const t of tiles) {
+    if (t.sectionId) counts.set(t.sectionId, (counts.get(t.sectionId) ?? 0) + 1);
+  }
+
+  return counts;
+}
+
 /** Everything a loose card must keep clear of: every box at its full size, and the other loose cards. */
 function blockers(tiles: CanvasTile[], sections: CanvasSection[], except: string): Rect[] {
-  const groups = groupBySection(tiles);
-  const rects = sections.map(s => boxRect(s, groups.get(s.id)?.length ?? 0));
+  const counts = sectionCounts(tiles);
+  const rects = sections.map(s => boxRect(s, counts.get(s.id) ?? 0));
 
   for (const t of tiles) {
     if (t.id !== except && !t.sectionId && t.x !== null && t.y !== null) rects.push({ x: t.x, y: t.y, w: CARD_W, h: CARD_H });
@@ -122,20 +133,32 @@ interface Settled {
 }
 
 function settleLoose(tiles: CanvasTile[], sections: CanvasSection[]): Settled {
-  let next = tiles;
+  const counts = sectionCounts(tiles);
+  const sectionRects = sections.map(s => boxRect(s, counts.get(s.id) ?? 0));
+  let next: CanvasTile[] | null = null;
   const moved: CanvasTile[] = [];
 
-  for (const t of tiles) {
+  for (let i = 0; i < tiles.length; i++) {
+    const t = (next ?? tiles)[i];
+
     if (t.sectionId || t.x === null || t.y === null) continue;
-    const spot = freeSpot({ x: t.x, y: t.y }, blockers(next, sections, t.id));
+    const current = next ?? tiles;
+    const rects = [...sectionRects];
+
+    for (const o of current) {
+      if (o.id !== t.id && !o.sectionId && o.x !== null && o.y !== null) rects.push({ x: o.x, y: o.y, w: CARD_W, h: CARD_H });
+    }
+
+    const spot = freeSpot({ x: t.x, y: t.y }, rects);
 
     if (spot.x === t.x && spot.y === t.y) continue;
     const updated = { ...t, x: spot.x, y: spot.y };
     moved.push(updated);
-    next = next.map(o => (o.id === t.id ? updated : o));
+    next ??= [...tiles];
+    next[i] = updated;
   }
 
-  return { tiles: next, moved };
+  return { tiles: next ?? tiles, moved };
 }
 
 /** Put a section back where it was in the list, so its tab returns to the same spot. */

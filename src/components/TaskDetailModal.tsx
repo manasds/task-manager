@@ -9,8 +9,8 @@ interface TaskDetailModalProps {
   /** Saves edited notes (on close, only if changed) and checklist ticks (immediately). */
   onSave: (activity: Activity) => void;
   onClose: () => void;
-  /** Open the full edit form instead. */
-  onEdit: () => void;
+  /** Open the full edit form instead, with the latest saved notes. */
+  onEdit: (activity: Activity) => void;
 }
 
 function formatDate(date: string): string {
@@ -43,10 +43,14 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ activity, onSa
   const status = STATUS_COLUMNS.find((c) => c.id === activity.status);
   const doneCount = activity.subtasks.filter((s) => s.completed).length;
 
-  const saveNotes = () => {
+  const saveNotes = (): Activity => {
     const trimmed = notes.trim();
 
-    if (trimmed !== (activity.description ?? "")) onSave({ ...activity, description: trimmed || undefined });
+    if (trimmed === (activity.description ?? "")) return activity;
+    const updated = { ...activity, description: trimmed || undefined };
+    onSave(updated);
+
+    return updated;
   };
 
   const toggleSubtask = (id: string) => {
@@ -109,8 +113,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ activity, onSa
               <button
                 type="button"
                 onClick={() => {
-                  saveNotes();
-                  onEdit();
+                  onEdit(saveNotes());
                 }}
                 className={iconButton}
                 aria-label="Edit activity"

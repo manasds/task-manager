@@ -304,7 +304,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
   // Re-clamp and re-check after every change to what is drawn.
   useLayoutEffect(() => {
     applyCam();
-  });
+  }, [layout, applyCam]);
 
   // Frame the board the first time there is something on it.
   const hasContent = layout.content !== null;

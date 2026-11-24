@@ -421,8 +421,27 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   <svg className="w-full h-full" viewBox="0 0 160 160">
                     {donutSlices.map((slice) => {
                       if (slice.angle <= 0) return null;
-                      const path = getArcPath(slice.startAngle, slice.angle, 60, 80, 80);
                       const isHovered = hoveredCategory === slice.category;
+
+                      if (slice.angle >= 360) {
+                        return (
+                          <circle
+                            key={slice.category}
+                            cx={80}
+                            cy={80}
+                            r={60}
+                            fill="none"
+                            style={{ stroke: slice.color }}
+                            strokeWidth={isHovered ? 26 : 22}
+                            className="transition-all duration-200 cursor-pointer"
+                            onClick={() => setHoveredCategory(isHovered ? null : slice.category)}
+                            onMouseEnter={() => setHoveredCategory(slice.category)}
+                            onMouseLeave={() => setHoveredCategory(null)}
+                          />
+                        );
+                      }
+
+                      const path = getArcPath(slice.startAngle, slice.angle, 60, 80, 80);
 
                       return (
                         <path
