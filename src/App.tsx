@@ -104,6 +104,8 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
   const { authReady, currentDocument, persistLocal } = persistence;
   const userId = persistence.user?.id;
 
+  const tabPreferenceKey = `orbittask_last_tab_${userId ?? 'guest'}`;
+
   const activeTimerTask = timer ? activities.find((a) => a.id === timer.activityId) ?? null : null;
   const doingTasks = useMemo(() => activities.filter((a) => a.status === 'in_progress'), [activities]);
 
@@ -136,7 +138,7 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
     // eslint-disable-next-line react/set-state-in-effect
     setActivities(doc.activities.map(normalizeActivity));
     setDailyGoalMinutes(doc.dailyGoalMinutes);
-    setActiveTab(tabToOpen(doc.settings.lastTab));
+    setActiveTab(tabToOpen(localStorage.getItem(tabPreferenceKey) ?? doc.settings.lastTab));
     setTimer(timerFor(doc.timer, doc.activities));
     setHydrated(true);
 
@@ -156,7 +158,7 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
       setNudgeDismissed(false);
     }
 
-  }, [authReady, userId, currentDocument, showToast]);
+  }, [authReady, userId, currentDocument, showToast, tabPreferenceKey]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -164,10 +166,7 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
     const doc: PersistedDocument = {
       schemaVersion: DOCUMENT_SCHEMA_VERSION,
       dailyGoalMinutes,
-      settings: {
-        lastTab: activeTab,
-        selectedDate,
-      },
+      settings: currentDocument().settings,
       activities,
       timer,
       updatedAt: new Date().toISOString(),
@@ -176,12 +175,18 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
     const markDirty = !skipDirtyRef.current;
     skipDirtyRef.current = false;
     persistLocal(doc, markDirty);
-  }, [hydrated, activities, dailyGoalMinutes, activeTab, selectedDate, timer, persistLocal]);
+  }, [hydrated, activities, dailyGoalMinutes, currentDocument, timer, persistLocal]);
 
   const handleTabChange = useCallback((tab: ActiveTab) => {
     if (tab === 'calendar') setCalendarDate(getTodayDateString());
     setActiveTab(tab);
-  }, []);
+
+    try {
+      localStorage.setItem(tabPreferenceKey, tab);
+    } catch {
+      // Navigation still works when this preference cannot be saved.
+    }
+  }, [tabPreferenceKey]);
 
   /** Add a work session ending now to an activity. */
   const logMinutes = useCallback((activityId: string, minutes: number) => {

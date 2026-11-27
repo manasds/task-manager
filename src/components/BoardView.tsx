@@ -15,6 +15,7 @@ import {
   activityCategorySchema,
   activityPrioritySchema
 } from '../types/activity';
+import { useIsPhone } from '../hooks/useIsPhone';
 import { TaskCard } from './TaskCard';
 import { getTodayDateString } from '../utils/dates';
 import { isActivityOnDate } from '../utils/workSessions';
@@ -49,7 +50,8 @@ const BoardViewBase: React.FC<BoardViewProps> = ({
   const [selectedPriority, setSelectedPriority] = useState<ActivityPriority | 'all'>('all');
 
   // Mobile active column selector
-  const [mobileActiveColumn, setMobileActiveColumn] = useState<ActivityStatus>('in_progress');
+  const [chosenColumn, setChosenColumn] = useState<ActivityStatus | null>(null);
+  const isPhone = useIsPhone();
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const activeFilterCount =
@@ -95,6 +97,13 @@ const BoardViewBase: React.FC<BoardViewProps> = ({
 
     return true;
   });
+
+  const byStatus: Record<ActivityStatus, Activity[]> = { backlog: [], in_progress: [], completed: [], parked: [] };
+
+  for (const activity of filteredActivities) byStatus[activity.status].push(activity);
+
+  const defaultColumn = byStatus.in_progress.length ? 'in_progress' : STATUS_COLUMNS.find(col => byStatus[col.id].length)?.id;
+  const mobileActiveColumn = chosenColumn ?? defaultColumn ?? 'in_progress';
 
   // Drag handlers
   const handleDragStart = useCallback((e: React.DragEvent<HTMLDivElement>, activityId: string) => {
@@ -247,13 +256,13 @@ const BoardViewBase: React.FC<BoardViewProps> = ({
       {/* Mobile Column Segmented Control (sm:hidden) */}
       <div className="sm:hidden flex p-1 bg-tray rounded-[14px]" role="tablist">
         {STATUS_COLUMNS.map((col) => {
-          const count = filteredActivities.filter((a) => a.status === col.id).length;
+          const count = byStatus[col.id].length;
           const isActive = mobileActiveColumn === col.id;
 
           return (
             <button
               key={col.id}
-              onClick={() => setMobileActiveColumn(col.id)}
+              onClick={() => setChosenColumn(col.id)}
               role="tab"
               aria-selected={isActive}
               className={`flex-1 h-8.5 rounded-[10px] text-xs font-semibold whitespace-nowrap transition-colors flex items-center justify-center gap-1 ${
@@ -272,7 +281,8 @@ const BoardViewBase: React.FC<BoardViewProps> = ({
       {/* Kanban Drag & Drop Columns (Responsive: 1 selected column on mobile, 4-col grid on sm+) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 items-stretch sm:gap-4">
         {STATUS_COLUMNS.map((col) => {
-          const colActivities = filteredActivities.filter((a) => a.status === col.id);
+          if (isPhone && mobileActiveColumn !== col.id) return null;
+          const colActivities = byStatus[col.id];
           const colMinutes = colActivities.reduce((acc, c) => acc + (c.estimatedMinutes || 0), 0);
 
           // On mobile, hide columns that aren't the selected mobileActiveColumn

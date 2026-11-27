@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useIsPhone } from '@/hooks/useIsPhone';
 import { ArrowLeft, ChevronRight, Plus, SquareDashed } from 'lucide-react';
 import {
   ApiError,
@@ -20,25 +21,6 @@ import CanvasBoard, { type BoardHandle, type TileDrop } from './CanvasBoard';
 import { KIND_META } from './LinkCard';
 import PhoneCanvas, { UNSORTED } from './PhoneCanvas';
 import SectionPage from './SectionPage';
-
-/** Below this width the page shows the list of sections instead of the board. */
-const PHONE_QUERY = '(max-width: 639px)';
-
-const subscribePhone = (onChange: () => void) => {
-  const query = window.matchMedia(PHONE_QUERY);
-  query.addEventListener('change', onChange);
-
-  return () => query.removeEventListener('change', onChange);
-};
-
-/** True on a phone-width screen; false while rendering on the server. */
-function useIsPhone(): boolean {
-  return useSyncExternalStore(
-    subscribePhone,
-    () => window.matchMedia(PHONE_QUERY).matches,
-    () => false
-  );
-}
 
 type Filter = 'all' | 'watching' | 'reading' | 'done';
 

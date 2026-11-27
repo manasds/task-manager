@@ -5,11 +5,16 @@ export const DEFAULT_BASE = 'https://tasky.manasbuilds.me';
 /** Addresses the manifest already grants; any other Tasky address asks for permission first. */
 export const BUILT_IN_BASES = [DEFAULT_BASE, 'http://localhost:3000'];
 
-/** The extension's saved settings: Tasky's address, its key (once signed in) and the last section used. */
+/** The extension's saved settings: Tasky's address, its key (once signed in), cached sections and the last section used. */
 export async function getSettings() {
-  const s = await chrome.storage.local.get(['base', 'token', 'lastSection']);
+  const s = await chrome.storage.local.get(['base', 'token', 'lastSection', 'sections']);
 
-  return { base: s.base || DEFAULT_BASE, token: s.token || null, lastSection: s.lastSection || null };
+  return {
+    base: s.base || DEFAULT_BASE,
+    token: s.token || null,
+    lastSection: s.lastSection || null,
+    sections: Array.isArray(s.sections) ? s.sections : null,
+  };
 }
 
 export function setSettings(patch) {
@@ -35,7 +40,7 @@ export async function api(path, init = {}) {
   });
 
   if (response.status === 401) {
-    await chrome.storage.local.remove('token');
+    await chrome.storage.local.remove(['token', 'sections']);
     throw new SignedOutError();
   }
 
@@ -74,13 +79,15 @@ export async function signOut() {
     // Already revoked or offline; forgetting it here is what matters.
   }
 
-  await chrome.storage.local.remove('token');
+  await chrome.storage.local.remove(['token', 'sections']);
 }
 
 export async function listSections() {
-  const { sections } = await api('/api/canvas');
+  const { sections } = await api('/api/canvas?sectionsOnly=1');
+  const cached = sections.map(({ id, name }) => ({ id, name }));
+  await setSettings({ sections: cached });
 
-  return sections;
+  return cached;
 }
 
 /** Save { url, title?, note?, sectionId?, image? }. Returns { tile, section }. */

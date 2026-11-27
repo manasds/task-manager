@@ -13,6 +13,14 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
     }
 
+    const sectionsOnly = new URL(request.url).searchParams.get('sectionsOnly') === '1';
+
+    if (sectionsOnly) {
+      const sections = await listSections(userId);
+
+      return NextResponse.json({ sections });
+    }
+
     const [tiles, sections] = await Promise.all([listTiles(userId), listSections(userId)]);
 
     return NextResponse.json({ tiles, sections });

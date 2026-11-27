@@ -78,41 +78,88 @@ async function takePendingLink() {
 
 // What the form was filled with, so a different pasted link drops the page's title and image.
 let prefilled = { url: '', title: '' };
+let sectionTouched = false;
+let loadId = 0;
 
-/** Fill the form with a link: the one right-clicked, else the page you're on, else empty to paste into. */
-async function showForm(tab, pending) {
-  const { base, lastSection } = await getSettings();
-  $('open-canvas').href = `${base}/canvas`;
-  $('open-canvas').classList.remove('hidden');
-
-  let link = { url: '', title: '', image: '' };
-
-  if (pending) link = { url: pending.url, title: pending.title || '', image: '' };
-  else if (canSave(tab?.url)) {
-    const page = await readPage(tab);
-    link = { url: tab.url, title: page.title || tab.title || domainOf(tab.url), image: page.image };
-  }
-
-  const sections = await listSections();
-
-  prefilled = { url: link.url, title: link.title.slice(0, 300) };
-  $('url').value = link.url;
-  $('title').value = prefilled.title;
-  $('title').placeholder = 'Filled in from the page if left empty';
-  setCover(link.url, link.image);
-
+function renderSections(sections, preferredId) {
   const select = $('section');
+  const current = sectionTouched ? select.value : preferredId;
   select.replaceChildren();
+
+  if (sections === null) {
+    select.append(new Option('Loading sections…', ''));
+
+    return;
+  }
 
   if (sections.length === 0) select.append(new Option('Links (new section)', ''));
 
   for (const s of sections) select.append(new Option(s.name, s.id));
-  select.value = sections.some(s => s.id === lastSection) ? lastSection : (sections[0]?.id ?? '');
+  select.value = sections.some(s => s.id === current) ? current : (sections[0]?.id ?? '');
+}
+
+$('section').addEventListener('change', () => {
+  sectionTouched = true;
+});
+
+/** Fill the form immediately from local data, then refresh page tags and sections in the background. */
+function showForm(settings, tab, pending) {
+  const currentLoad = ++loadId;
+  sectionTouched = false;
+
+  $('open-canvas').href = `${settings.base}/canvas`;
+  $('open-canvas').classList.remove('hidden');
+  $('save').disabled = false;
+
+  const canReadTab = !pending && canSave(tab?.url);
+  const initialUrl = pending ? pending.url : canReadTab ? tab.url : '';
+  const initialTitle = pending ? pending.title || '' : canReadTab ? tab.title || domainOf(tab.url) : '';
+
+  prefilled = { url: initialUrl, title: initialTitle.slice(0, 300) };
+  $('url').value = initialUrl;
+  $('title').value = prefilled.title;
+  $('title').placeholder = 'Filled in from the page if left empty';
+  setCover(initialUrl, '');
+  renderSections(settings.sections, settings.lastSection);
   show('save-form');
 
-  const first = link.url ? $('title') : $('url');
+  const first = initialUrl ? $('title') : $('url');
   first.focus();
   first.select();
+
+  if (canReadTab) {
+    readPage(tab).then(page => {
+      if (currentLoad !== loadId || $('url').value.trim() !== initialUrl) return;
+
+      const nextTitle = (page.title || initialTitle).slice(0, 300);
+
+      if ($('title').value === prefilled.title) {
+        $('title').value = nextTitle;
+        prefilled = { url: initialUrl, title: nextTitle };
+      }
+
+      if (page.image) setCover(initialUrl, page.image);
+    });
+  }
+
+  listSections()
+    .then(sections => {
+      if (currentLoad !== loadId) return;
+
+      renderSections(sections, settings.lastSection);
+    })
+    .catch(error => {
+      if (currentLoad !== loadId) return;
+
+      if (error instanceof SignedOutError) {
+        show('signed-out');
+        $('open-canvas').classList.add('hidden');
+      } else {
+        // Still signed in, just can't reach Tasky right now.
+        $('save').disabled = true;
+        say('Could not reach Tasky. Check your connection and try again.');
+      }
+    });
 }
 
 $('url').addEventListener('input', () => {
@@ -128,28 +175,22 @@ $('url').addEventListener('input', () => {
 
 async function start() {
   say('');
-  const { token } = await getSettings();
 
-  if (!token) {
+  const [settings, pending, [tab]] = await Promise.all([
+    getSettings(),
+    takePendingLink(),
+    chrome.tabs.query({ active: true, currentWindow: true }),
+  ]);
+
+  $('base').value = settings.base;
+
+  if (!settings.token) {
     show('signed-out');
 
     return;
   }
 
-  const pending = await takePendingLink();
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-
-  try {
-    await showForm(tab, pending);
-  } catch (error) {
-    if (error instanceof SignedOutError) show('signed-out');
-    else {
-      // Still signed in, just can't reach Tasky right now.
-      show('save-form');
-      $('save').disabled = true;
-      say('Could not reach Tasky. Check your connection and try again.');
-    }
-  }
+  showForm(settings, tab, pending);
 }
 
 $('sign-in').addEventListener('click', async () => {
@@ -167,6 +208,7 @@ $('sign-in').addEventListener('click', async () => {
 });
 
 $('sign-out').addEventListener('click', async () => {
+  loadId++;
   await signOut();
   show('signed-out');
   $('open-canvas').classList.add('hidden');
@@ -197,6 +239,7 @@ $('save-form').addEventListener('submit', async e => {
     });
 
     const { base } = await getSettings();
+    loadId++;
     $('saved-section').textContent = saved.section.name;
     $('saved-open').href = `${base}/canvas`;
     show('saved');
@@ -234,15 +277,11 @@ $('base-form').addEventListener('submit', async e => {
 
   if (origin !== base) {
     await signOut();
-    await setSettings({ base: origin, lastSection: null });
+    await setSettings({ base: origin, lastSection: null, sections: null });
   }
 
   say('');
   $('base').value = origin;
-});
-
-getSettings().then(({ base }) => {
-  $('base').value = base;
 });
 
 start();

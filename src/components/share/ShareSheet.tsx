@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { z } from 'zod';
-import { getSessionUserId, signInWithGoogle } from '@/auth/client';
+import { signInWithGoogle } from '@/auth/client';
 import { canvasSectionSchema, linkPreviewSchema, type CanvasSection } from '@/types/canvas';
 import { getDomain } from '@/utils/canvas';
 import { readSharedLink } from '@/utils/shareTarget';
@@ -66,9 +66,7 @@ export default function ShareSheet() {
       const shared = readSharedLink({ url: params.get('url'), title: params.get('title'), text: params.get('text') });
 
       try {
-        if (!(await getSessionUserId())) return setPhase('signed-out');
-
-        const response = await fetch('/api/canvas', { cache: 'no-store' });
+        const response = await fetch('/api/canvas?sectionsOnly=1', { cache: 'no-store' });
 
         if (response.status === 401) return setPhase('signed-out');
 
