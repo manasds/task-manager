@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Tasky Changelog</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font: 100%/1.6 system-ui, sans-serif;
+      --border: light-dark(#dedce5, #46434f);
+      --muted: light-dark(#5d5868, #c2bdcb);
+    }
+    body {
+      margin: 0;
+      background: light-dark(#faf9fc, #19171e);
+      color: light-dark(#211d2b, #f2edf7);
+    }
+    main {
+      max-width: 46rem;
+      margin: 0 auto;
+      padding: clamp(1rem, 5vw, 3rem);
+    }
+    header { margin-bottom: 2rem; }
+    h1, h2 { line-height: 1.2; }
+    h1 { font-size: clamp(2rem, 6vw, 3.25rem); margin: 0 0 .5rem; }
+    h2 { font-size: 1.2rem; margin: .3rem 0 .5rem; }
+    p { margin: 0; }
+    article { padding: 1.25rem 0; border-top: 1px solid var(--border); }
+    article ul { margin: .5rem 0 0; padding-inline-start: 1.25rem; }
+    li + li { margin-top: .4rem; }
+    .meta { color: var(--muted); font-size: .875rem; }
+    footer { padding-top: 1rem; border-top: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Tasky Changelog</h1>
+      <p class="meta">Highlights from <code>main</code> · October–November 2026</p>
+    </header>
+
+    <article>
+      <p class="meta"><time datetime="2026-11-24">Nov 24</time>–<time datetime="2026-11-27">27</time> · <code>11909c4</code>, <code>d0dc282</code></p>
+      <h2>Faster link saving and smoother mobile navigation</h2>
+      <ul>
+        <li>Tasky remembers the last tab per user. On phones, the board opens to a column with tasks when one is available.</li>
+        <li>The extension shows its save form while page details refresh. It caches sections locally, and both the extension and Android share sheet can request sections alone.</li>
+        <li>Fixed mobile calendar task creation and other UI bugs, and reduced work in frequently used code paths.</li>
+      </ul>
+    </article>
+
+    <article>
+      <p class="meta"><time datetime="2026-11-15">Nov 15</time>–<time datetime="2026-11-17">17</time> · <code>704833d</code>, <code>facb4db</code>, <code>5d1ccbf</code></p>
+      <h2>Launch reliability and site metadata</h2>
+      <ul>
+        <li>Hardened request handling and moved database migrations to builds.</li>
+        <li>Added search and link preview metadata, a sitemap, and robots rules. Refreshed logos, app icons, and the install manifest.</li>
+        <li>Enabled Google Tag Manager in production.</li>
+      </ul>
+    </article>
+
+    <article>
+      <p class="meta"><time datetime="2026-11-12">Nov 12</time>–<time datetime="2026-11-14">14</time> · <code>b187899</code>, <code>f6bb88c</code>, <code>992dfb5</code>, <code>7e2b744</code>, <code>5bf0b38</code>, <code>8761793</code></p>
+      <h2>Dark mode, a visual refresh, and guest limits</h2>
+      <ul>
+        <li>Added a per-device Light, Dark, or System setting and an editable checklist in task details.</li>
+        <li>Updated typography, stat cards, and app surfaces. Improved dark-mode contrast and restored the selected state of mobile canvas filters.</li>
+        <li>Fixed the calendar header covering the navigation menu and the canvas return button shifting sideways when pressed.</li>
+        <li>Added guest task limits and sign-in prompts.</li>
+      </ul>
+    </article>
+
+    <article>
+      <p class="meta"><time datetime="2026-11-03">Nov 3</time>–<time datetime="2026-11-11">11</time> · <code>7dd9c02</code>, <code>c4d1e5c</code>, <code>fe7fba9</code>, <code>3e2e742</code></p>
+      <h2>Save links from Chrome and Android</h2>
+      <ul>
+        <li>Introduced Tasky Saver for saving the current page, a pasted URL, or a right-clicked link to a canvas section. The popup lets you edit the title, section, and note.</li>
+        <li>Added saving to the canvas from Android’s share menu.</li>
+        <li>Added Ctrl+N for new tasks, simplified the focus controls, and fixed task completion so it finishes active timers while preserving concurrent edits.</li>
+      </ul>
+    </article>
+
+    <article>
+      <p class="meta"><time datetime="2026-11-03">Nov 3</time> · <code>db0efba</code>, <code>9d019f7</code>, <code>862c1ec</code></p>
+      <h2>A canvas organized into sections</h2>
+      <ul>
+        <li>Replaced the link grid with a pannable board of movable, resizable sections. Added link previews and placed existing links in a Links section.</li>
+        <li>Added a phone layout with sections and links in lists, plus an Unsorted list for loose links.</li>
+        <li>Fixed dragged cards trailing behind the cursor when reordering links inside a section.</li>
+      </ul>
+    </article>
+
+    <article>
+      <p class="meta"><time datetime="2026-10-30">Oct 30</time>–<time datetime="2026-11-01">Nov 1</time> · <code>d4b7cc6</code>, <code>6ac09c0</code>, <code>55e682f</code>, <code>b18edd9</code>, <code>f18d077</code></p>
+      <h2>OrbitTask becomes Tasky</h2>
+      <ul>
+        <li>Renamed the app while keeping existing local data accessible.</li>
+        <li>Batched task sync writes, cached session lookups, reduced redundant local storage writes, and loaded Calendar, Analytics, and task dialogs on demand.</li>
+        <li>Fixed builds that lacked a runtime auth secret and ensured the home page reads the session on each request.</li>
+        <li>Made the entire task card open its redesigned details popup and corrected the Today filter.</li>
+      </ul>
+    </article>
+
+    <article>
+      <p class="meta"><time datetime="2026-10-23">Oct 23</time>–<time datetime="2026-10-25">25</time> · <code>e8645fe</code>, <code>4c69b3e</code>, <code>dd6e10b</code>, <code>d5b1432</code>, <code>f76734f</code>, <code>76e33a2</code>, <code>d54c14b</code></p>
+      <h2>Calendar, Parking, and simpler task details</h2>
+      <ul>
+        <li>Replaced Planner and Activity with a Calendar that shows planned tasks and logged work together. Added drag-to-schedule and a phone agenda with swipe navigation and quick scheduling.</li>
+        <li>Fixed overlapping calendar cards, daylight-saving shifts during scheduling, and keyboard focus when closing event popovers.</li>
+        <li>Gave Parking a board column, redesigned the focus timer, and simplified task fields. Task details became accessible from the board, calendar, and type views.</li>
+        <li>Added schema validation for sync payloads, imported tasks, and saved documents.</li>
+      </ul>
+    </article>
+
+    <article>
+      <p class="meta"><time datetime="2026-10-20">Oct 20</time>–<time datetime="2026-10-22">22</time> · <code>4da3c08</code>, <code>10769c9</code>, <code>1136234</code>, <code>bfabce7</code></p>
+      <h2>Manual time logging and synced links</h2>
+      <ul>
+        <li>Added manual work sessions with a date, start time, and duration, plus support for planning tasks on multiple dates.</li>
+        <li>Introduced the link canvas, moved saved links and their ordering to signed-in accounts, and migrated existing device-local links.</li>
+      </ul>
+    </article>
+
+    <article>
+      <p class="meta"><time datetime="2026-10-15">Oct 15</time>–<time datetime="2026-10-17">17</time> · <code>7606f0f</code>, <code>7648b5a</code>, <code>a18f3cc</code>, <code>5076d8c</code>, <code>8437add</code>, <code>2483f40</code>, <code>5f1eb57</code></p>
+      <h2>Local-first boards, Google sign-in, and focus tracking</h2>
+      <ul>
+        <li>Built the first OrbitTask board, added Google sign-in and cloud persistence on Neon Postgres, then moved the app and APIs to Next.js.</li>
+        <li>Added a daily timeline for actual work sessions. Analytics started counting logged time by the day work happened.</li>
+        <li>Made the focus timer survive reloads and retain elapsed time when stopping, switching tasks, or marking a task done.</li>
+        <li>Fixed clipped menus and chart tooltips, improved mobile sync status, and showed offline status immediately when the connection dropped.</li>
+      </ul>
+    </article>
+
+    <footer class="meta">Based on commit subjects and descriptions on <code>main</code> through <code>d0dc282</code>. Related commits are grouped into entries.</footer>
+  </main>
+</body>
+</html>

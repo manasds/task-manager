@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Minimize2, Trash2 } from 'lucide-react';
+import { ArrowLeft, Trash2 } from 'lucide-react';
 import type { CanvasSection, CanvasTile } from '@/types/canvas';
 import type { Rect } from '@/utils/canvasBoard';
 import { LinkCard, type CardActions } from './LinkCard';
@@ -23,7 +23,7 @@ interface Props extends CardActions {
 }
 
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
-const GROW = ['left', 'top', 'width', 'height', 'border-radius'].map(p => `${p} .34s ${EASE}`).join(', ');
+const FULL = 'inset(0px 0px 0px 0px round 0px)';
 
 /** On touch a card waits for a short hold before it drags, so a swipe still scrolls the page. */
 const TOUCH_HOLD_MS = 250;
@@ -37,13 +37,11 @@ interface Drag {
   h: number;
 }
 
-function place(el: HTMLElement, rect: Rect | 'full', radius: number) {
-  const full = rect === 'full';
-  el.style.left = full ? '0px' : `${rect.x}px`;
-  el.style.top = full ? '0px' : `${rect.y}px`;
-  el.style.width = full ? `${el.parentElement?.clientWidth ?? 0}px` : `${rect.w}px`;
-  el.style.height = full ? `${el.parentElement?.clientHeight ?? 0}px` : `${rect.h}px`;
-  el.style.borderRadius = `${radius}px`;
+function sectionClip(el: HTMLElement, rect: Rect) {
+  const right = el.offsetWidth - rect.x - rect.w;
+  const bottom = el.offsetHeight - rect.y - rect.h;
+
+  return `inset(${rect.y}px ${right}px ${bottom}px ${rect.x}px round 16px)`;
 }
 
 /** A section opened as its own page: the box grows to fill the screen and its cards spread out in a grid. */
@@ -61,63 +59,57 @@ export default function SectionPage(props: Props) {
     dragRef.current = drag;
   }, [drag]);
 
-  // Grow out of the box on the board.
+  // Reveal the page at its final size so the grid keeps its columns throughout the transition.
   useLayoutEffect(() => {
     const el = rootRef.current;
     const content = contentRef.current;
 
-    if (!el || !content) return;
-    el.style.transition = 'none';
-    content.style.transition = 'none';
+    if (!el || !content || !from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const reveal = el.animate([{ clipPath: sectionClip(el, from) }, { clipPath: FULL }], { duration: 340, easing: EASE });
 
-    if (!from) {
-      place(el, 'full', 0);
-      el.style.width = '100%';
-      el.style.height = '100%';
-      content.style.opacity = '1';
+    const enter = content.animate(
+      [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }],
+      { delay: 65, duration: 220, easing: EASE, fill: 'backwards' },
+    );
 
-      return;
-    }
-
-    place(el, from, 16);
-    content.style.opacity = '0';
-    el.getBoundingClientRect();
-    el.style.transition = GROW;
-    content.style.transition = 'opacity .22s ease .14s';
-    place(el, 'full', 0);
-    content.style.opacity = '1';
-
-    const done = setTimeout(() => {
-      el.style.transition = 'none';
-      el.style.width = '100%';
-      el.style.height = '100%';
-    }, 360);
-
-    return () => clearTimeout(done);
+    return () => {
+      reveal.cancel();
+      enter.cancel();
+    };
   }, [from]);
 
-  // Shrink back into the box (or fade out if it was deleted), then let the parent unmount the page.
   useLayoutEffect(() => {
     const el = rootRef.current;
     const content = contentRef.current;
 
     if (!closingTo || !el || !content) return;
-    place(el, 'full', 0);
-    el.getBoundingClientRect();
-    content.style.transition = 'opacity .12s ease';
-    content.style.opacity = '0';
 
-    if (closingTo === 'fade') {
-      el.style.transition = 'opacity .2s ease';
-      el.style.opacity = '0';
-    } else {
-      el.style.transition = `${GROW}, opacity .3s ease`;
-      place(el, closingTo, 16);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onClosed();
+
+      return;
     }
 
-    const done = setTimeout(onClosed, 320);
+    const clip = getComputedStyle(el).clipPath;
 
-    return () => clearTimeout(done);
+    const exit = el.animate(
+      closingTo === 'fade'
+        ? [{ opacity: 1 }, { opacity: 0 }]
+        : [{ clipPath: clip === 'none' ? FULL : clip }, { clipPath: sectionClip(el, closingTo) }],
+      { duration: 230, easing: EASE, fill: 'forwards' },
+    );
+
+    const fade = content.animate([{ opacity: getComputedStyle(content).opacity }, { opacity: 0 }], {
+      duration: 100, fill: 'forwards',
+    });
+
+    exit.onfinish = onClosed;
+
+    return () => {
+      exit.onfinish = null;
+      exit.cancel();
+      fade.cancel();
+    };
   }, [closingTo, onClosed]);
 
   // Cards that shifted to make room slide from where they were.
@@ -263,20 +255,20 @@ export default function SectionPage(props: Props) {
     <section
       ref={rootRef}
       aria-label={section.name}
-      className="absolute z-30 flex flex-col overflow-hidden border border-indigo-200 bg-page"
+      className="absolute inset-0 z-30 flex flex-col overflow-hidden border border-slate-200 bg-page"
     >
       <div ref={contentRef} className="flex min-h-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-100 px-4 sm:px-6">
-          <h2 className="truncate text-2xl font-normal tracking-tight text-slate-900">{section.name}</h2>
-          <span className="rounded-full bg-slate-100 px-1.5 py-px font-mono text-[11px] font-medium text-slate-500">
-            {tiles.length}
+        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-100 bg-white px-4">
+          <h2 className="truncate text-base font-medium tracking-tight text-slate-900">{section.name}</h2>
+          <span className="shrink-0 text-xs tabular-nums text-slate-500">
+            {tiles.length} {tiles.length === 1 ? 'link' : 'links'}
           </span>
           <button
             type="button"
             onClick={props.onDeleteSection}
             title="Delete section"
             aria-label={`Delete ${section.name}`}
-            className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-red-600"
+            className="ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-red-600"
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -285,9 +277,9 @@ export default function SectionPage(props: Props) {
             onClick={props.onClose}
             title="Back to the board (Esc)"
             aria-label="Back to the board"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
           >
-            <Minimize2 className="h-4 w-4" />
+            <ArrowLeft className="h-3.5 w-3.5" /> Board
           </button>
         </header>
 

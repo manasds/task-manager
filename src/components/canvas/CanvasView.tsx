@@ -628,6 +628,10 @@ export default function CanvasView() {
   const phoneTiles = phoneOpen === UNSORTED ? looseTiles : phoneOpen ? (tilesBySection.get(phoneOpen) ?? []) : null;
   const count = isPhone ? (phoneTiles?.length ?? tiles.length) : focusId ? pageTiles.length : tiles.length;
 
+  const inSection = isPhone ? phoneOpen !== null : Boolean(page);
+  const returnToCanvas = () => (isPhone ? setPhoneOpen(null) : page ? closePage() : boardRef.current?.fit(true));
+  const backClass = 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900';
+
   const filterPills = (
     <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter links">
       {FILTERS.map(f => (
@@ -649,17 +653,19 @@ export default function CanvasView() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-page text-slate-800">
       <nav className="relative z-40 flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white/90 px-3 backdrop-blur-md sm:px-4">
-        <Link
-          href="/"
-          aria-label="Back to tasks"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        {inSection ? (
+          <button type="button" onClick={returnToCanvas} aria-label="Back to canvas" title="Back to canvas" className={backClass}>
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+        ) : (
+          <Link href="/" aria-label="Back to tasks" title="Back to tasks" className={backClass}>
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+        )}
         <div className="flex min-w-0 items-center gap-1.5 text-sm">
           <button
             type="button"
-            onClick={() => (isPhone ? setPhoneOpen(null) : page ? closePage() : boardRef.current?.fit(true))}
+            onClick={returnToCanvas}
             className="font-semibold tracking-tight text-slate-900 hover:text-indigo-600"
           >
             Canvas

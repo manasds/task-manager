@@ -552,18 +552,18 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
                     onClick={() => props.onDeleteSection(section.id)}
                     title="Delete section"
                     aria-label={`Delete ${section.name}`}
-                    className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded-xl text-slate-500 opacity-0 transition-colors hover:bg-slate-100 hover:text-red-600 focus-visible:opacity-100 group-hover/sec:opacity-100"
+                    className="ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-slate-500 opacity-0 transition-colors hover:bg-slate-100 hover:text-red-600 focus-visible:opacity-100 group-hover/sec:opacity-100"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-[18px] w-[18px]" />
                   </button>
                   <button
                     type="button"
                     onClick={() => onFocus(section.id)}
                     title="Open full page"
                     aria-label={`Open ${section.name}`}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-transparent text-slate-500 hover:bg-slate-900/5 hover:text-slate-700 focus-visible:outline-1 focus-visible:outline-slate-500"
                   >
-                    <Maximize2 className="h-3.5 w-3.5" />
+                    <Maximize2 className="h-[18px] w-[18px]" />
                   </button>
                 </div>
                 {count === 0 && !target && (
