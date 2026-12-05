@@ -13,6 +13,7 @@ import { ByTypeView } from './components/ByTypeView';
 import { FocusTimerBar } from './components/FocusTimerBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { UsefulShelfBadge } from './components/UsefulShelfBadge';
 import { GuestSignInNudge, GuestTaskLimitModal } from './components/GuestSignInPrompt';
 import { useSessionPersistence } from './hooks/useSessionPersistence';
 import { applyRemoteActivities } from './utils/syncPolicy';
@@ -495,7 +496,7 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
         dailyGoalMinutes={dailyGoalMinutes}
       />
 
-      <main className="flex-1 pb-24 md:pb-8">
+      <main className="flex-1 pb-6 md:pb-8">
         {activeTab === 'board' && (
           <BoardView
             activities={activities}
@@ -543,6 +544,13 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
           />
         )}
       </main>
+
+      <footer className="border-t border-slate-200 pb-24 md:pb-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">Tasky</p>
+          <UsefulShelfBadge />
+        </div>
+      </footer>
 
       {isModalOpen && (
         <TaskModal
