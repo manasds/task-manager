@@ -1,39 +1,99 @@
-// What search engines, link previews and AI answer engines are told about Tasky.
-// Used by the root metadata, the share image, the manifest copy, robots, the sitemap and llms.txt.
+// What search engines, link previews and AI answer engines are told about the Tasky web app.
+// Marketing, feature guides and FAQ live on the canonical landing site: https://trytasky.manasbuilds.me/.
 
-/** The production address. Previews and local copies still point canonical links here. */
+/** The live web app origin. Previews and local copies still point canonical links here. */
 export const SITE_URL = 'https://tasky.manasbuilds.me';
+
+/** The canonical marketing and documentation site for Tasky. */
+export const LANDING_URL = 'https://trytasky.manasbuilds.me';
 
 export const SITE_NAME = 'Tasky';
 
-export const SITE_TITLE = 'Tasky – Daily Planner, Focus Timer & Time Tracker';
+export const SITE_AUTHOR = {
+  name: 'Manas',
+  url: 'https://manasbuilds.me',
+} as const;
+
+export const SITE_TITLE = 'Tasky – Free Daily Planner, Kanban Board & Focus Timer';
 
 /** Kept under ~160 characters so search results show it whole. */
 export const SITE_DESCRIPTION =
-  'Plan your day on a board and a calendar, run a focus timer, and see the hours you put into building and learning. Free, and it works offline.';
+  'Free daily planner with a kanban task board, weekly time-blocking calendar, focus timer, and Build vs Learn time analytics. Works offline as a PWA.';
 
 export const SITE_KEYWORDS = [
   'daily planner',
+  'free daily planner',
+  'personal kanban board',
   'task board',
-  'kanban',
   'focus timer',
-  'pomodoro',
+  'pomodoro alternative',
   'time tracker',
-  'time blocking',
-  'calendar planner',
-  'productivity app',
-  'reading list',
+  'time blocking calendar',
+  'weekly planner',
+  'offline productivity app',
+  'pwa task manager',
+  'read later canvas',
 ];
 
 /** What the app does, in plain sentences. Each one is a feature in the app today. */
 export const SITE_FEATURES = [
-  'Task board with To do, Doing, Done and Parking columns, with drag and drop',
-  'Tasks tagged Build or Learn, with priorities, deadlines, estimates and subtasks',
-  'Week calendar for time-blocking tasks onto days and hours',
-  'Focus timer that logs the minutes worked on each task',
-  'Analytics for time logged, a daily focus goal and a streak',
-  'Canvas: a board of saved links, articles and videos to read later',
-  'Browser extension and phone share sheet that save links to the canvas',
-  'Works offline as an installable app; signing in with Google syncs across devices',
-  'Light and dark themes, and JSON export and import',
+  'Personal kanban task board with To do, Doing, Done and Parking columns and drag-and-drop',
+  'Tasks categorized as Build (creating) or Learn (studying) with priorities, deadlines, time estimates and subtasks',
+  'Weekly time-blocking calendar for scheduling tasks onto days and hours alongside logged time',
+  'Built-in focus timer that logs actual minutes worked directly to each task',
+  'Focus analytics tracking daily logged time, Build vs Learn split, daily focus goal and streak',
+  'Canvas: a visual read-later board for saving links, articles and YouTube videos grouped into sections',
+  'Tasky Saver Chromium browser extension and Android PWA share sheet for one-click link saving',
+  'Offline-first progressive web app (PWA) with instant guest mode and optional free Google cross-device sync',
+  'Light and dark themes, keyboard shortcuts, and full JSON export and import',
 ];
+
+export const LANDING_LINKS = [
+  { href: `${LANDING_URL}/`, label: 'About Tasky' },
+  { href: `${LANDING_URL}/features/`, label: 'Features' },
+  { href: `${LANDING_URL}/faq/`, label: 'FAQ' },
+] as const;
+
+/**
+ * Root JSON-LD graph for the app origin.
+ * Uses the same canonical @id as trytasky.manasbuilds.me so search and answer engines
+ * resolve the landing site and the live app as one Tasky entity.
+ */
+export function buildHomeJsonLd() {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Person',
+        '@id': `${LANDING_URL}/#creator`,
+        name: SITE_AUTHOR.name,
+        url: SITE_AUTHOR.url,
+      },
+      {
+        '@type': 'WebApplication',
+        '@id': `${LANDING_URL}/#app`,
+        name: SITE_NAME,
+        url: `${SITE_URL}/`,
+        mainEntityOfPage: `${LANDING_URL}/`,
+        description: SITE_DESCRIPTION,
+        applicationCategory: 'ProductivityApplication',
+        applicationSubCategory: 'Daily Planner, Kanban Board, Focus Timer & Time Blocking Calendar',
+        operatingSystem: 'Any (Web, macOS, Windows, Linux, Android, iOS via PWA)',
+        browserRequirements: 'Requires JavaScript. Runs in any modern browser and installs as an offline PWA.',
+        isAccessibleForFree: true,
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+          url: `${SITE_URL}/`,
+          availability: 'https://schema.org/InStock',
+        },
+        featureList: SITE_FEATURES,
+        image: `${SITE_URL}/opengraph-image`,
+        screenshot: `${SITE_URL}/opengraph-image`,
+        softwareHelp: `${LANDING_URL}/faq/`,
+        creator: { '@id': `${LANDING_URL}/#creator` },
+      },
+    ],
+  };
+}

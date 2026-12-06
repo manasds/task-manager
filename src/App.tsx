@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { z } from 'zod';
+import { LANDING_LINKS } from './lib/site';
 import { Activity, ActivityStatus, normalizeActivity, storedActivitySchema } from './types/activity';
 import { CloudUser, DOCUMENT_SCHEMA_VERSION, FocusTimerSnapshot, PersistedDocument, tabToOpen } from './types/document';
 import { getTodayDateString } from './utils/dates';
@@ -497,6 +498,9 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
       />
 
       <main className="flex-1 pb-6 md:pb-8">
+        <h1 className="sr-only">
+          Tasky – Free Daily Planner, Kanban Board, Weekly Time-Blocking Calendar and Focus Timer
+        </h1>
         {activeTab === 'board' && (
           <BoardView
             activities={activities}
@@ -546,9 +550,30 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
       </main>
 
       <footer className="border-t border-slate-200 pb-24 md:pb-0">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs text-slate-500">Tasky</p>
-          <UsefulShelfBadge />
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 flex flex-col gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-slate-700">Tasky</p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Free daily planner, personal kanban board, weekly time-blocking calendar, and focus timer. Works offline.
+              </p>
+            </div>
+            <UsefulShelfBadge />
+          </div>
+          <nav
+            aria-label="About Tasky"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-500"
+          >
+            {LANDING_LINKS.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="hover:text-slate-900 transition-colors"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
         </div>
       </footer>
 

@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Tasky – Daily Planner & Focus Timer",
+  "name": "Tasky – Daily Planner, Kanban Board & Focus Timer",
   "short_name": "Tasky",
-  "description": "Plan your day on a board and a calendar, run a focus timer, and see the hours you put into building and learning.",
+  "description": "Free daily planner with a kanban task board, weekly time-blocking calendar, focus timer, and Build vs Learn time analytics. Works offline as a PWA.",
   "lang": "en",
   "dir": "ltr",
   "categories": [

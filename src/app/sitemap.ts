@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { SITE_URL } from '@/lib/site';
 
-/** The one public page. The canvas and the rest need a sign-in or come from another app. */
+/** The live app entry point. Marketing, feature guides and FAQ live on https://trytasky.manasbuilds.me/. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [{ url: `${SITE_URL}/`, changeFrequency: 'weekly', priority: 1 }];
+  return [{ url: `${SITE_URL}/`, lastModified: '2026-12-06', changeFrequency: 'weekly', priority: 1 }];
 }
