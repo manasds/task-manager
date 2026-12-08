@@ -11,7 +11,7 @@ export const SITE_NAME = 'Tasky';
 
 export const SITE_AUTHOR = {
   name: 'Manas',
-  url: 'https://manasbuilds.me',
+  url: 'https://www.manasbuilds.me',
 } as const;
 
 export const SITE_TITLE = 'Tasky – Free Daily Planner, Kanban Board & Focus Timer';
