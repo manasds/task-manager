@@ -32,6 +32,13 @@ interface BoardViewProps {
   onSelectDate: (date: string) => void;
 }
 
+const COLUMN_DOT: Record<ActivityStatus, string> = {
+  backlog: 'bg-slate-400',
+  in_progress: 'bg-sky-500',
+  completed: 'bg-emerald-500',
+  parked: 'bg-slate-300',
+};
+
 const BoardViewBase: React.FC<BoardViewProps> = ({
   activities,
   onDeleteActivity,
@@ -156,17 +163,17 @@ const BoardViewBase: React.FC<BoardViewProps> = ({
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
       
       {/* Filtering Toolbar: on phones, search + date + a Filters toggle share one row. */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center sm:justify-between gap-2 py-2 sm:my-4 sm:p-1.5 w-full sm:bg-white sm:border sm:border-slate-200 sm:rounded-[18px] sm:shadow-xs">
-        <div className="flex items-center gap-2 flex-1 sm:max-w-md min-w-0">
+      <div className="board-toolbar flex flex-col sm:flex-row items-stretch sm:items-center sm:justify-between gap-2 py-2 sm:py-0 sm:my-3 w-full">
+        <div className="flex items-center gap-2 flex-1 sm:max-w-sm min-w-0">
           <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               placeholder="Search activities..."
               aria-label="Search activities"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 sm:pl-10 pr-9 min-h-10 sm:min-h-9 text-[13px] bg-page border border-slate-200 rounded-xl placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors"
+              className="board-search-input w-full pl-9 pr-9 min-h-10 sm:min-h-9.5 text-[13px] bg-white border border-slate-200/70 rounded-xl shadow-[0_1px_2px_rgb(0_0_0/0.04),0_2px_8px_rgb(0_0_0/0.03)] placeholder:text-slate-400 hover:border-slate-300/80 focus:border-slate-300 focus:shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_12px_rgb(0_0_0/0.05)] focus:outline-hidden focus:ring-2 focus:ring-indigo-500/10 transition-[border-color,box-shadow,background-color]"
             />
             {searchQuery && (
               <button
@@ -183,7 +190,7 @@ const BoardViewBase: React.FC<BoardViewProps> = ({
             value={selectedDate}
             onChange={(e) => onSelectDate(e.target.value)}
             aria-label="Filter by date"
-            className="sm:hidden w-24 shrink-0 min-h-10 text-xs font-medium bg-white border border-slate-300 rounded-xl px-2.5 text-slate-600 focus:outline-hidden focus:border-indigo-500 cursor-pointer"
+            className="sm:hidden w-24 shrink-0 min-h-10 text-xs font-medium bg-white border border-slate-200/70 shadow-[0_1px_2px_rgb(0_0_0/0.04)] rounded-xl px-2.5 text-slate-600 focus:outline-hidden focus:border-slate-300 cursor-pointer"
           >
             {dateOptions}
           </select>
@@ -215,7 +222,7 @@ const BoardViewBase: React.FC<BoardViewProps> = ({
               setSelectedCategory(picked.success ? picked.data : 'all');
             }}
             aria-label="Filter by category"
-            className="flex-1 sm:flex-none min-w-0 min-h-10 sm:min-h-9 text-[13px] font-medium rounded-xl px-2.5 sm:px-3 text-slate-600 max-sm:border max-sm:border-slate-200 sm:hover:bg-slate-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500/20 cursor-pointer transition-colors"
+            className="flex-1 sm:flex-none min-w-0 min-h-10 sm:min-h-9.5 text-[13px] font-medium bg-white border border-slate-200/70 rounded-xl shadow-[0_1px_2px_rgb(0_0_0/0.04),0_2px_8px_rgb(0_0_0/0.03)] px-2.5 sm:px-3 text-slate-600 hover:border-slate-300/80 hover:shadow-[0_1px_2px_rgb(0_0_0/0.05),0_3px_10px_rgb(0_0_0/0.04)] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500/15 cursor-pointer transition-[border-color,box-shadow,background-color]"
           >
             <option value="all">Type</option>
             {Object.values(CATEGORIES).map((cat) => (
@@ -232,7 +239,7 @@ const BoardViewBase: React.FC<BoardViewProps> = ({
               setSelectedPriority(picked.success ? picked.data : 'all');
             }}
             aria-label="Filter by priority"
-            className="flex-1 sm:flex-none min-w-0 min-h-10 sm:min-h-9 text-[13px] font-medium rounded-xl px-2.5 sm:px-3 text-slate-600 max-sm:border max-sm:border-slate-200 sm:hover:bg-slate-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500/20 cursor-pointer transition-colors"
+            className="flex-1 sm:flex-none min-w-0 min-h-10 sm:min-h-9.5 text-[13px] font-medium bg-white border border-slate-200/70 rounded-xl shadow-[0_1px_2px_rgb(0_0_0/0.04),0_2px_8px_rgb(0_0_0/0.03)] px-2.5 sm:px-3 text-slate-600 hover:border-slate-300/80 hover:shadow-[0_1px_2px_rgb(0_0_0/0.05),0_3px_10px_rgb(0_0_0/0.04)] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500/15 cursor-pointer transition-[border-color,box-shadow,background-color]"
           >
             <option value="all">Priority</option>
             <option value="urgent">Urgent</option>
@@ -245,7 +252,7 @@ const BoardViewBase: React.FC<BoardViewProps> = ({
             value={selectedDate}
             onChange={(e) => onSelectDate(e.target.value)}
             aria-label="Filter by date"
-            className="hidden sm:block min-w-0 min-h-9 text-[13px] font-medium rounded-xl px-3 text-slate-600 hover:bg-slate-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500/20 cursor-pointer transition-colors"
+            className="hidden sm:block min-w-0 min-h-9.5 text-[13px] font-medium bg-white border border-slate-200/70 rounded-xl shadow-[0_1px_2px_rgb(0_0_0/0.04),0_2px_8px_rgb(0_0_0/0.03)] px-3 text-slate-600 hover:border-slate-300/80 hover:shadow-[0_1px_2px_rgb(0_0_0/0.05),0_3px_10px_rgb(0_0_0/0.04)] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500/15 cursor-pointer transition-[border-color,box-shadow,background-color]"
           >
             {dateOptions}
           </select>
@@ -302,22 +309,28 @@ const BoardViewBase: React.FC<BoardViewProps> = ({
                 }
               }}
               onDrop={(e) => handleDropOnColumn(e, col.id)}
-              className={`flex flex-col sm:bg-tray sm:rounded-3xl sm:shadow-[inset_0_1px_2px_rgb(0_0_0/0.04)] pt-2 pb-3 sm:p-3 min-h-125 sm:min-h-155 h-full ${
+              data-drop-active={activeDropColumn === col.id || undefined}
+              className={`board-column board-column-flush-mobile flex flex-col sm:bg-tray sm:rounded-3xl sm:shadow-[inset_0_1px_2px_rgb(0_0_0/0.04)] pt-2 pb-3 sm:p-3 min-h-125 sm:min-h-155 h-full transition-colors ${
                 isHiddenOnMobile ? 'hidden sm:flex' : 'flex'
               }`}
             >
               {/* Column Header: mobile tabs already show title and count. */}
-              <div className="flex items-center justify-between px-1.5 sm:pt-1 mb-2 sm:mb-2.5">
+              <div className="flex items-center justify-between px-1.5 sm:pt-1 mb-2 sm:mb-3">
                 <div className="flex items-center gap-2">
-                  <h3 className="hidden sm:block text-[15px] font-semibold tracking-tight text-slate-900">
+                  <span
+                    className={`board-column-dot hidden sm:inline-block size-2 rounded-full shrink-0 ${COLUMN_DOT[col.id]}`}
+                    data-status={col.id}
+                    aria-hidden="true"
+                  />
+                  <h3 className="board-column-title hidden sm:block text-[14px] font-semibold tracking-tight text-slate-900">
                     {col.title}
                   </h3>
-                  <span className="hidden sm:inline text-[11px] font-mono font-medium text-slate-500 bg-white border border-slate-200 px-1.5 py-px rounded-full tabular-nums">
+                  <span className="board-column-count hidden sm:inline text-[11px] font-mono font-medium text-slate-500 bg-white border border-slate-200 px-1.5 py-px rounded-full tabular-nums">
                     {colActivities.length}
                   </span>
                 </div>
 
-                <span className="text-[11px] text-slate-500 font-mono tabular-nums" title="Total estimated hours">
+                <span className="board-column-hours text-[11px] text-slate-500 font-mono tabular-nums" title="Total estimated hours">
                   {Math.round((colMinutes / 60) * 10) / 10}h
                 </span>
               </div>
@@ -325,8 +338,8 @@ const BoardViewBase: React.FC<BoardViewProps> = ({
               {/* Activities List */}
               <div className="flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden p-0.5 -m-0.5">
                 {colActivities.length === 0 ? (
-                  <div className="h-40 border-[1.5px] border-dashed border-slate-300 rounded-2xl flex flex-col items-center justify-center p-4 text-center">
-                    <Layers className="w-5 h-5 text-slate-300 mb-1.5" />
+                  <div className="board-empty h-36 border border-dashed border-slate-300 rounded-2xl flex flex-col items-center justify-center p-4 text-center">
+                    <Layers className="w-4 h-4 text-slate-300 mb-2" />
                     <p className="text-xs font-medium text-slate-500">
                       No activities in {col.title.toLowerCase()}
                     </p>

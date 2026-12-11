@@ -321,6 +321,137 @@ select:not([multiple]) {
   input.bg-page, textarea.bg-page { background-color: #141417; }
   input.bg-page:focus, textarea.bg-page:focus { background-color: #17171a; }
 
+  /* Unified stats strip and board search input blend into the pitch-dark page so columns and task cards carry the hierarchy. */
+  .stat-strip {
+    background-color: var(--page);
+    border-color: rgb(255 255 255 / 0.07);
+    box-shadow: none;
+  }
+  .stat-strip > * + * {
+    border-color: rgb(255 255 255 / 0.055);
+  }
+  .stat-card-tile {
+    opacity: 0.9;
+  }
+  input.board-search-input {
+    background-color: var(--page);
+    border-color: rgb(255 255 255 / 0.08);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  }
+  input.board-search-input:focus {
+    background-color: #111114;
+    border-color: rgb(255 255 255 / 0.18);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
+  }
+  .board-toolbar select.bg-white {
+    background-color: var(--page);
+    border-color: rgb(255 255 255 / 0.08);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  }
+  .board-toolbar select.bg-white:hover {
+    background-color: #111114;
+    border-color: rgb(255 255 255 / 0.14);
+  }
+
+  /* Task board hierarchy: deep recessed trays, top-lit active cards, matte done cards, quiet chrome. */
+  .board-column {
+    background: linear-gradient(180deg, #111115 0%, #0d0d10 100%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.055);
+  }
+  .board-column[data-drop-active="true"] {
+    background: linear-gradient(180deg, #16161d 0%, #111116 100%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  }
+  @media (max-width: 639px) {
+    .board-column-flush-mobile {
+      background: transparent;
+      box-shadow: none;
+    }
+  }
+  .board-column-dot[data-status="backlog"] {
+    background-color: #71717a;
+  }
+  .board-column-dot[data-status="in_progress"] {
+    background-color: #60a5fa;
+    box-shadow: 0 0 8px rgb(96 165 250 / 0.5);
+  }
+  .board-column-dot[data-status="completed"] {
+    background-color: #34d399;
+    box-shadow: 0 0 8px rgb(52 211 153 / 0.4);
+  }
+  .board-column-dot[data-status="parked"] {
+    background-color: #3f3f46;
+  }
+  .board-column-title {
+    color: #d4d4dc;
+  }
+  .board-column-count {
+    background-color: rgb(255 255 255 / 0.05);
+    border-color: rgb(255 255 255 / 0.07);
+    color: #8d8d98;
+  }
+  .board-column-hours {
+    color: #63636e;
+  }
+  .board-empty {
+    background-color: rgb(255 255 255 / 0.01);
+    border-color: rgb(255 255 255 / 0.07);
+    color: #5c5c66;
+  }
+  .board-empty svg {
+    color: #3f3f48;
+  }
+  .board-empty p {
+    color: #5c5c66;
+  }
+  .task-card {
+    background: linear-gradient(180deg, #1d1d24 0%, #16161c 100%);
+    border-color: rgb(255 255 255 / 0.1);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.07),
+      0 4px 14px rgb(0 0 0 / 0.45),
+      0 1px 2px rgb(0 0 0 / 0.5);
+  }
+  .task-card:hover {
+    background: linear-gradient(180deg, #23232b 0%, #1a1a22 100%);
+    border-color: rgb(255 255 255 / 0.17);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.09),
+      0 8px 22px rgb(0 0 0 / 0.55),
+      0 1px 3px rgb(0 0 0 / 0.55);
+  }
+  .task-card-title:not(.line-through) {
+    color: #fafafa;
+  }
+  .task-card-priority.text-blue-700 {
+    color: #7c98d6;
+  }
+  .task-card-done {
+    background: #111115;
+    border-color: rgb(255 255 255 / 0.05);
+    box-shadow: none;
+  }
+  .task-card-done:hover {
+    background: #16161b;
+    border-color: rgb(255 255 255 / 0.09);
+    box-shadow: none;
+  }
+  .task-card[data-timer-active="true"] {
+    border-color: rgb(255 255 255 / 0.45);
+  }
+  .task-card[data-dragging="true"] {
+    border-color: var(--color-indigo-400);
+  }
+  .task-card-footer {
+    border-top-color: rgb(255 255 255 / 0.055);
+  }
+  .task-card-footer .text-slate-600 {
+    color: #82828f;
+  }
+  .task-card-footer .text-slate-400 {
+    color: #5c5c68;
+  }
+
   /* Shadows mean little on dark; keep a faint edge instead. */
   .shadow-sm, .shadow-xs { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.02); }
   /* The selected item of a segmented control: clearly raised above its tray. */

@@ -82,9 +82,9 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
   const completedSubtasks = activity.subtasks.filter((s) => s.completed).length;
   const totalSubtasks = activity.subtasks.length;
 
-  /** Shared look for the footer's date / checklist / time pills. */
+  /** Shared look for the footer's date / checklist / time items. */
   const metaChip =
-    "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-none";
+    "inline-flex shrink-0 items-center gap-1 text-[11px] font-medium leading-none";
 
   const hasFooterMeta = Boolean(
     activity.deadline || totalSubtasks > 0 || activity.actualMinutes > 0,
@@ -201,26 +201,27 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
         if (e.key === "Enter" && e.target === e.currentTarget) onView(activity);
       }}
       tabIndex={0}
-      className={`group relative box-border bg-white rounded-2xl border card-lift cursor-pointer outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500/40 transition-[color,background-color,border-color,opacity,filter] duration-200 select-none touch-manipulation ${
-        hasFooterMeta ? "min-h-28" : ""
-      } ${
+      data-timer-active={isTimerActiveForTask || undefined}
+      data-dragging={isDragging || undefined}
+      className={`task-card group relative box-border bg-white rounded-2xl border card-lift cursor-pointer outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500/40 transition-[color,background-color,border-color,box-shadow,opacity,filter] duration-200 select-none touch-manipulation ${
         isDragging
           ? "opacity-40 scale-[0.98] border-indigo-400"
           : isTimerActiveForTask
             ? "border-slate-900 ring-[3px] ring-slate-400/20"
             : isCompleted
-              ? "border-slate-200/80 opacity-75 saturate-50 hover:opacity-100 hover:saturate-100 focus-within:opacity-100"
+              ? "task-card-done border-slate-200/80 opacity-75 saturate-50 hover:opacity-100 hover:saturate-100 focus-within:opacity-100"
               : "border-slate-200 hover:border-slate-300"
       }`}
     >
-      <div className="p-3 space-y-2.5">
+      <div className="p-3.5 space-y-2.5">
         {/* Top Header: Unboxed metadata with typographic separators */}
         <div className="flex items-center justify-between gap-1.5 text-xs">
           <div className="flex items-center gap-1.5 min-w-0">
             <span
-              className="inline-flex items-center gap-1 min-w-0 rounded-[7px] px-1.5 py-0.5 text-[11px] font-semibold"
+              className="inline-flex items-center gap-1.5 min-w-0 rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-none"
               style={{
                 backgroundColor: categoryMeta.lightBg,
+                borderColor: categoryMeta.borderColor,
                 color: categoryMeta.textColor,
               }}
               title={categoryMeta.label}
@@ -234,13 +235,13 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
             <span className="text-slate-300 shrink-0" aria-hidden="true">
               ·
             </span>
-            <span className="shrink-0 font-mono tabular-nums text-slate-500">
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-slate-500">
               {activity.estimatedMinutes}m
             </span>
             <span className="text-slate-300 shrink-0" aria-hidden="true">
               ·
             </span>
-            <span className={`shrink-0 font-medium ${priorityMeta.textColor}`}>
+            <span className={`task-card-priority shrink-0 text-[11px] font-medium ${priorityMeta.textColor}`}>
               {priorityMeta.label}
             </span>
           </div>
@@ -257,7 +258,9 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
                   e.stopPropagation();
                   setShowMenu(!showMenu);
                 }}
-                className="size-7 max-sm:size-11 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                className={`size-7 max-sm:size-11 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-[color,background-color,opacity] ${
+                  showMenu ? "opacity-100" : "sm:opacity-40 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                }`}
                 aria-label="Activity options"
                 aria-haspopup="menu"
                 aria-expanded={showMenu}
@@ -356,7 +359,7 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
 
           <div className="flex-1 min-w-0">
             <h4
-              className={`text-[15px] font-semibold transition-colors leading-snug line-clamp-2 ${
+              className={`task-card-title text-[15px] font-semibold tracking-[-0.01em] transition-colors leading-snug line-clamp-2 ${
                 isCompleted
                   ? "text-slate-500 line-through"
                   : "text-slate-900"
@@ -375,17 +378,21 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
 
         {/* Footer: quiet metadata on the left, actions on the right */}
         <div
-          className={`flex items-center gap-2 text-xs text-slate-500 ${
+          className={`task-card-footer flex items-center gap-2 text-xs text-slate-500 ${
             hasFooterMeta
-              ? "justify-between pt-2 border-t border-slate-100"
+              ? "justify-between pt-2.5 border-t border-slate-100"
               : "justify-end"
           }`}
         >
           {hasFooterMeta && (
-            <div className="flex flex-wrap items-center gap-1.5 min-w-0 font-mono tabular-nums">
+            <div className="flex flex-wrap items-center gap-3 min-w-0 font-mono tabular-nums">
               {activity.deadline && (
                 <span
-                  className={`${metaChip} ${isOverdue ? " text-rose-600" : " text-slate-600"}`}
+                  className={`${metaChip} ${
+                    isOverdue
+                      ? "rounded-md bg-rose-50 px-1.5 py-0.5 text-rose-600"
+                      : "text-slate-600"
+                  }`}
                   title={isOverdue ? "Past its deadline" : "Deadline"}
                 >
                   <CalendarDays
@@ -402,8 +409,8 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
                 <span
                   className={`${metaChip} ${
                     completedSubtasks === totalSubtasks
-                      ? " text-emerald-700"
-                      : " text-slate-600"
+                      ? "text-emerald-700"
+                      : "text-slate-600"
                   }`}
                   title="Checklist progress"
                 >
@@ -455,7 +462,7 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
                   ? "Focus session active"
                   : "Start focus timer"
               }
-              className={`size-8 max-sm:size-9 rounded-full transition-[color,background-color,border-color,opacity] flex items-center justify-center ${
+              className={`size-7 max-sm:size-9 rounded-full transition-[color,background-color,border-color,opacity] flex items-center justify-center ${
                 isTimerActiveForTask
                   ? "btn-ink"
                   : "btn-paper opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"

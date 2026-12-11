@@ -20,13 +20,13 @@ type LinksState =
   | { phase: "ready"; tiles: CanvasTile[] };
 
 const mutedText =
-  "h-28 border-[1.5px] border-dashed border-slate-300 rounded-2xl flex items-center justify-center p-4 text-center text-xs text-slate-400";
+  "board-empty h-28 border border-dashed border-slate-300 rounded-2xl flex items-center justify-center p-4 text-center text-xs text-slate-400";
 
 const cardClass =
-  "block bg-white rounded-2xl border border-slate-200 card-lift hover:border-slate-300 p-3 space-y-2.5 text-left transition-[color,background-color,border-color,opacity,filter] duration-200";
+  "task-card block bg-white rounded-2xl border border-slate-200 card-lift hover:border-slate-300 p-3.5 space-y-2.5 text-left transition-[color,background-color,border-color,box-shadow,opacity,filter] duration-200";
 
 const doneClass =
-  "bg-slate-50/70 opacity-60 saturate-50 hover:opacity-100 hover:saturate-100";
+  "task-card-done bg-slate-50/70 opacity-60 saturate-50 hover:opacity-100 hover:saturate-100";
 
 const PRIORITY_PILL: Record<Activity["priority"], string> = {
   low: "bg-emerald-50 text-emerald-600",
@@ -41,16 +41,24 @@ const formatDay = (date: Date) =>
 const Column: React.FC<{
   title: string;
   count: number;
+  dotColor?: string;
   action?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ title, count, action, children }) => (
-  <div className="flex flex-col bg-tray rounded-3xl p-3 min-h-125 sm:min-h-155 h-full">
-    <div className="flex items-center justify-between px-1.5 pt-1 mb-2.5">
+}> = ({ title, count, dotColor, action, children }) => (
+  <div className="board-column flex flex-col bg-tray rounded-3xl p-3 min-h-125 sm:min-h-155 h-full">
+    <div className="flex items-center justify-between px-1.5 pt-1 mb-3">
       <div className="flex items-center gap-2">
-        <h3 className="text-[15px] font-semibold tracking-tight text-slate-900">
+        {dotColor && (
+          <span
+            className="inline-block size-2 rounded-full shrink-0"
+            style={{ backgroundColor: dotColor }}
+            aria-hidden="true"
+          />
+        )}
+        <h3 className="board-column-title text-[14px] font-semibold tracking-tight text-slate-900">
           {title}
         </h3>
-        <span className="text-[11px] font-mono font-medium text-slate-500 bg-white border border-slate-200 px-1.5 py-px rounded-full tabular-nums">
+        <span className="board-column-count text-[11px] font-mono font-medium text-slate-500 bg-white border border-slate-200 px-1.5 py-px rounded-full tabular-nums">
           {count}
         </span>
       </div>
@@ -120,7 +128,7 @@ export const ByTypeView: React.FC<ByTypeViewProps> = ({
         }`}
       >
         <div className="flex items-start gap-1.5">
-          <p className="flex-1 min-w-0 text-sm font-semibold leading-snug text-slate-900 line-clamp-2">
+          <p className="task-card-title flex-1 min-w-0 text-sm font-semibold tracking-[-0.01em] leading-snug text-slate-900 line-clamp-2">
             {a.title}
           </p>
           <span
@@ -145,7 +153,7 @@ export const ByTypeView: React.FC<ByTypeViewProps> = ({
             {a.description}
           </p>
         )}
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500 font-mono tabular-nums">
+        <div className="task-card-footer flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500 font-mono tabular-nums">
           <span>{formatDay(new Date(a.createdAt))}</span>
           {a.deadline && (
             <span
@@ -161,8 +169,8 @@ export const ByTypeView: React.FC<ByTypeViewProps> = ({
     );
   };
 
-  const taskColumn = (title: string, list: Activity[]) => (
-    <Column title={title} count={list.length}>
+  const taskColumn = (title: string, list: Activity[], dotColor: string) => (
+    <Column title={title} count={list.length} dotColor={dotColor}>
       {list.length === 0 ? (
         <div className={mutedText}>Nothing here</div>
       ) : (
@@ -176,11 +184,12 @@ export const ByTypeView: React.FC<ByTypeViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 items-stretch gap-3 sm:gap-4">
-        {taskColumn("To Build", ofType("build"))}
-        {taskColumn("Learning", ofType("learn"))}
+        {taskColumn("To Build", ofType("build"), "var(--cat-build)")}
+        {taskColumn("Learning", ofType("learn"), "var(--cat-learn)")}
         <Column
           title="Open"
           count={linksCount}
+          dotColor="#60a5fa"
           action={
             <Link
               href="/canvas"
@@ -219,14 +228,14 @@ export const ByTypeView: React.FC<ByTypeViewProps> = ({
                         className="shrink-0 w-12 h-8 rounded-lg object-cover"
                       />
                     )}
-                    <p className="flex-1 min-w-0 text-sm font-semibold leading-snug text-slate-900 line-clamp-2">
+                    <p className="task-card-title flex-1 min-w-0 text-sm font-semibold tracking-[-0.01em] leading-snug text-slate-900 line-clamp-2">
                       {t.title || getDomain(t.url)}
                     </p>
                   </div>
                   <p className="text-xs leading-relaxed text-slate-500 line-clamp-2">
                     {getDomain(t.url)}
                   </p>
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500 font-mono tabular-nums">
+                  <div className="task-card-footer flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500 font-mono tabular-nums">
                     <span>{formatDay(new Date(t.createdAt))}</span>
                   </div>
                 </a>
@@ -234,7 +243,7 @@ export const ByTypeView: React.FC<ByTypeViewProps> = ({
             })
           )}
         </Column>
-        {taskColumn("Parking", parked)}
+        {taskColumn("Parking", parked, "var(--color-slate-400)")}
       </div>
     </div>
   );

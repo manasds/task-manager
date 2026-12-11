@@ -56,7 +56,7 @@ const StatSummaryStripComponent: React.FC<StatSummaryStripProps> = ({
   const completionPercent = totalTasks > 0 ? `${Math.round((completedTasks / totalTasks) * 100)}%` : '';
 
   const goalBar = (
-    <span className="block h-1.5 w-12 md:w-auto md:max-w-28 md:flex-1 rounded-full overflow-hidden bg-slate-200">
+    <span className="block h-1.5 w-12 lg:w-14 xl:w-20 shrink-0 rounded-full overflow-hidden bg-slate-200">
       <span
         className="block h-full rounded-full bg-(--tile-fill) transition-all duration-500"
         style={{ width: `${goalPercent}%` }}
@@ -64,82 +64,83 @@ const StatSummaryStripComponent: React.FC<StatSummaryStripProps> = ({
     </span>
   );
 
-  // md+: a white card per stat, with the sticker on a small pastel tile.
-  const card = 'flex items-center gap-3 rounded-[20px] border border-slate-200 bg-white px-3.5 py-3 card-lift';
-  const iconTile = 'flex size-11 shrink-0 items-center justify-center rounded-[14px]';
-  const label = 'text-xs font-medium text-slate-500';
-  const value = 'text-[22px] font-medium leading-none tracking-tight text-slate-900 tabular-nums';
-  const unit = 'text-xs font-medium text-slate-500';
+  // Unified compact strip: one clean frame with subtle internal dividers instead of four loud boxes.
+  const cell = 'flex items-center gap-2.5 px-3 py-2 lg:px-4 lg:py-2.5 min-w-0';
+  const iconTile = 'stat-card-tile flex size-7 shrink-0 items-center justify-center rounded-[9px]';
+  const body = 'min-w-0 flex-1 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-0.5 lg:gap-2';
+  const label = 'text-[11px] lg:text-xs font-medium text-slate-500 truncate';
+  const value = 'text-sm font-semibold leading-none tracking-tight text-slate-900 tabular-nums whitespace-nowrap';
+  const unit = 'text-[11px] font-medium text-slate-400 tabular-nums whitespace-nowrap';
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-3 md:pt-4">
+    <div className="max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-2.5 md:pt-3">
       {/* Phones: all four stats on one line. */}
-      <div className="md:hidden h-10 px-3.5 flex items-center justify-between rounded-2xl border border-slate-200 bg-white card-lift text-xs font-semibold text-slate-700 tabular-nums">
+      <div className="stat-strip md:hidden h-9.5 px-3 flex items-center justify-between rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgb(0_0_0/0.03)] text-xs font-semibold text-slate-700 tabular-nums">
         <span className="flex items-center gap-1.5" title="Completed today">
-          <Sticker name="check" className="size-4.5" />
+          <Sticker name="check" className="size-4" />
           {completedTasks}/{totalTasks}
         </span>
         <span className="flex items-center gap-1.5" title="Focus logged today">
-          <Sticker name="clock" className="size-4.5" />
+          <Sticker name="clock" className="size-4" />
           {focusLogged}
         </span>
         <span className="flex items-center gap-1.5" title="Daily target">
-          <Sticker name="target" className="size-4.5" />
+          <Sticker name="target" className="size-4" />
           {goalBar}
           {goalPercent}%
         </span>
         <span className="flex items-center gap-1.5" title="Streak">
-          <Sticker name="flame" className="size-4.5" />
+          <Sticker name="flame" className="size-4" />
           {streak}d
         </span>
       </div>
 
-      <div className="hidden md:grid grid-cols-4 gap-4">
-        <div className={card}>
+      <div className="stat-strip hidden md:grid grid-cols-4 divide-x divide-slate-100 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgb(0_0_0/0.03)]">
+        <div className={cell}>
           <div className={`${iconTile} bg-(--tile-green-a)`}>
-            <Sticker name="check" className="size-7.5 rotate-[8deg]" />
+            <Sticker name="check" className="size-4.5 rotate-[8deg]" />
           </div>
-          <div className="min-w-0 flex flex-col gap-1.5">
+          <div className={body}>
             <span className={label}>Completion</span>
-            <span className="flex items-baseline gap-1.5">
+            <span className="flex items-baseline gap-1">
               <span className={value}>
                 {completedTasks}/{totalTasks}
               </span>
-              <span className={unit}>{completionPercent}</span>
+              {completionPercent && <span className={unit}>{completionPercent}</span>}
             </span>
           </div>
         </div>
 
-        <div className={card}>
+        <div className={cell}>
           <div className={`${iconTile} bg-(--tile-blue-a)`}>
-            <Sticker name="clock" className="size-7.5 -rotate-[8deg]" />
+            <Sticker name="clock" className="size-4.5 -rotate-[8deg]" />
           </div>
-          <div className="min-w-0 flex flex-col gap-1.5">
+          <div className={body}>
             <span className={label}>Focus Logged</span>
             <span className={value}>{focusLogged}</span>
           </div>
         </div>
 
-        <div className={card}>
+        <div className={cell}>
           <div className={`${iconTile} bg-(--tile-yellow-a)`}>
-            <Sticker name="target" className="size-7.5 rotate-[10deg]" />
+            <Sticker name="target" className="size-4.5 rotate-[10deg]" />
           </div>
-          <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+          <div className={body}>
             <span className={label}>Target</span>
-            <span className="flex items-center gap-2.5">
+            <span className="flex items-center gap-2">
               <span className={value}>{goalPercent}%</span>
               {goalBar}
             </span>
           </div>
         </div>
 
-        <div className={card}>
+        <div className={cell}>
           <div className={`${iconTile} bg-(--tile-pink-a)`}>
-            <Sticker name="flame" className="size-7.5 -rotate-[6deg]" />
+            <Sticker name="flame" className="size-4.5 -rotate-[6deg]" />
           </div>
-          <div className="min-w-0 flex flex-col gap-1.5">
+          <div className={body}>
             <span className={label}>Streak</span>
-            <span className="flex items-baseline gap-1.5">
+            <span className="flex items-baseline gap-1">
               <span className={value}>{streak}</span>
               <span className={unit}>{streak === 1 ? 'day' : 'days'}</span>
             </span>
