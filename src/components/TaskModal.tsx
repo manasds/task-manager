@@ -60,7 +60,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   /** Kept as typed so the field can be cleared before entering a new number. */
   const [estimatedMinutes, setEstimatedMinutes] = useState(
-    String(initialActivity ? initialActivity.estimatedMinutes || 30 : 45)
+    String(initialActivity ? initialActivity.estimatedMinutes ?? 30 : 45)
   );
 
   const [workSessions, setWorkSessions] = useState<WorkSession[]>(initialActivity?.workSessions ?? []);
@@ -80,15 +80,27 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [tab, setTab] = useState<"schedule" | "log">("schedule");
   const [logTargetId, setLogTargetId] = useState("");
 
+  const draft = JSON.stringify([
+    title, description, category, priority, status, estimatedMinutes, workSessions,
+    logMinutes, scheduledTime, date, deadline, subtasks, newSubtaskTitle,
+  ]);
+
+  const [originalDraft] = useState(draft);
+  const dirty = draft !== originalDraft;
+
+  const dismiss = React.useCallback(() => {
+    if (!dirty || window.confirm("Discard unsaved changes?")) onClose();
+  }, [dirty, onClose]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !e.repeat) dismiss();
     };
 
     document.addEventListener("keydown", onKeyDown);
 
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [dismiss]);
 
   const handleAddSubtask = () => {
     if (!newSubtaskTitle.trim()) return;
@@ -115,8 +127,24 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     setSubtasks(subtasks.filter((s) => s.id !== id));
   };
 
-  const pendingLogMinutes = parseInt(logMinutes, 10) || 0;
-  // The "Log time to" choice is only on the Log Time tab, so it only applies there.
+  const pendingLogMinutes = Number(logMinutes);
+
+  const validEntry = Number.isInteger(pendingLogMinutes) && pendingLogMinutes >= 1 &&
+    pendingLogMinutes <= 1440 && !!logDate && !!logTime;
+
+  const hasDraftTime = workSessions.length > 0 || logMinutes !== "";
+
+  const switchTab = (next: "schedule" | "log") => {
+    if (next === "schedule" && logTargetId && hasDraftTime) {
+      setError("Save or clear the time for this activity before switching to Schedule.");
+
+      return;
+    }
+
+    setError("");
+    setTab(next);
+  };
+
   const target = !initialActivity && tab === "log" ? doingTasks.find((t) => t.id === logTargetId) : undefined;
   const targetSessions = target?.workSessions ?? [];
   const shownSessions = target ? [...targetSessions, ...workSessions] : workSessions;
@@ -127,7 +155,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   /** Session for the "Log time worked" fields, or null if they are incomplete. */
   const buildPendingSession = (): WorkSession | null => {
-    if (pendingLogMinutes <= 0 || !logDate || !logTime) return null;
+    if (!validEntry) return null;
 
     return createManualSession(initialActivity?.id ?? "", logDate, logTime, pendingLogMinutes);
   };
@@ -136,7 +164,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     const session = buildPendingSession();
 
     if (!session) {
-      setError("Enter minutes worked, plus the date and time you started");
+      setError("Enter a date, start time and 1–1440 whole minutes");
 
       return;
     }
@@ -152,6 +180,19 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (tab === "log" && logTargetId && !target) {
+      setError("This activity is no longer in Doing. Clear the time and choose another activity.");
+
+      return;
+    }
+
+    if (logMinutes && !validEntry) {
+      setTab("log");
+      setError("Enter a date, start time and 1–1440 whole minutes, or clear the minutes.");
+
+      return;
+    }
 
     if (target) {
       const pending = buildPendingSession();
@@ -200,7 +241,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       category,
       priority,
       status,
-      estimatedMinutes: Number(estimatedMinutes) || 30,
+      estimatedMinutes: Number(estimatedMinutes),
       actualMinutes: baseUntimed + totalSessionMinutes(sessions),
       scheduledTime: scheduledTime || undefined,
       date,
@@ -225,7 +266,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/50 backdrop-blur-xs"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) dismiss();
       }}
     >
       <div
@@ -250,7 +291,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </p>
           </div>
           <button
-            onClick={onClose}
+            onClick={dismiss}
             className="min-h-11 min-w-11 flex items-center justify-center text-slate-400 hover:text-slate-700 active:bg-slate-100 rounded-xl transition-colors"
             aria-label="Close modal"
           >
@@ -293,7 +334,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   type="button"
                   role="tab"
                   aria-selected={tab === id}
-                  onClick={() => setTab(id)}
+                  onClick={() => switchTab(id)}
                   className={`min-h-9 flex items-center justify-center gap-1.5 rounded-[9px] text-xs font-semibold transition-colors ${
                     tab === id ? "bg-white text-slate-900 shadow-xs" : "text-slate-500 hover:text-slate-800"
                   }`}
@@ -566,7 +607,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               </>
             ) : (
               <div className="space-y-4">
-                {!initialActivity && doingTasks.length > 0 && (
+                {!initialActivity && (doingTasks.length > 0 || !!logTargetId) && (
                   <div className="space-y-1.5">
                     <label htmlFor="log-target" className="font-semibold text-slate-700 text-xs">
                       Log time to
@@ -574,10 +615,17 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     <select
                       id="log-target"
                       value={logTargetId}
-                      onChange={(e) => setLogTargetId(e.target.value)}
+                      onChange={(e) => {
+                        if (hasDraftTime && !window.confirm("Discard the entered time and change activity?")) return;
+                        setWorkSessions([]);
+                        setLogMinutes("");
+                        setError("");
+                        setLogTargetId(e.target.value);
+                      }}
                       className="w-full px-3 min-h-11 border border-slate-300 bg-white font-medium text-slate-600 rounded-xl focus:outline-hidden focus:border-indigo-500 cursor-pointer text-xs"
                     >
                       <option value="">This new activity</option>
+                      {logTargetId && !target && <option value={logTargetId}>Activity unavailable</option>}
                       {doingTasks.map((t) => (
                         <option key={t.id} value={t.id}>
                           {t.title}
@@ -750,7 +798,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           <div className="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3 border-t border-slate-100 bg-white">
             <button
               type="button"
-              onClick={onClose}
+              onClick={dismiss}
               className="min-h-11 px-4 font-semibold text-slate-600 hover:text-slate-900 rounded-xl transition-colors"
             >
               Cancel

@@ -14,6 +14,7 @@ import {
   freeSpot,
   isOnScreen,
   overlaps,
+  sectionSpot,
   slotIndexAt,
   slotPosition,
   zoomCamera,
@@ -40,7 +41,7 @@ test('slots and the slot under a point agree', () => {
   assert.equal(slotIndexAt(section, { x: section.x - 50, y: section.y }, 3), 0);
 });
 
-test('fitCamera centres the content and clampCamera keeps one screen of slack', () => {
+test('fitCamera centres the content and clampCamera keeps the board in reach', () => {
   const content = { x: 0, y: 0, w: 1000, h: 500 };
   const view = { width: 1200, height: 800 };
   const cam = fitCamera(content, view, 50, 1);
@@ -50,8 +51,8 @@ test('fitCamera centres the content and clampCamera keeps one screen of slack', 
   assert.equal(cam.y, 150);
 
   const far = clampCamera({ x: 99_999, y: -99_999, z: 1 }, content, view);
-  assert.equal(far.x, view.width);
-  assert.equal(far.y, -content.h);
+  assert.equal(far.x, view.width - 120);
+  assert.equal(far.y, 120 - content.h);
   assert.deepEqual(clampCamera(cam, content, view), cam);
 });
 
@@ -84,4 +85,11 @@ test('freeSpot moves a card off anything it would cover', () => {
 test('boundsOf', () => {
   assert.equal(boundsOf([]), null);
   assert.deepEqual(boundsOf([{ x: 0, y: 0, w: 10, h: 10 }, { x: 20, y: -5, w: 5, h: 5 }]), { x: 0, y: -5, w: 25, h: 15 });
+});
+
+test('a section clears nearby boxes without shifting an already clear drop', () => {
+  const box = { x: 0, y: 0, w: 100, h: 100 };
+  const others = [box, { ...box, x: 230 }];
+  assert.deepEqual(sectionSpot({ ...box, x: 90 }, others), { x: 112, y: 0 });
+  assert.deepEqual(sectionSpot({ ...box, x: 115 }, others), { x: 115, y: 0 });
 });

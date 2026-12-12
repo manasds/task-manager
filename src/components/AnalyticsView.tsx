@@ -146,7 +146,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
       
       {/* Analytics Header & Scope Controls */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 rounded-3xl border border-slate-200">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-page p-3 rounded-3xl border border-panel-line">
         <div>
           <h2 className="text-base font-medium text-slate-900 tracking-tight flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-indigo-600" />
@@ -183,7 +183,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
         
         {/* Custom Velocity Chart */}
-        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 flex flex-col justify-between">
+        <div className="lg:col-span-8 bg-panel border border-panel-line rounded-3xl p-4 sm:p-5 flex flex-col justify-between">
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
               <div>
@@ -314,7 +314,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         </div>
 
         {/* Circular Target & Interactive Goal Setting */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 flex flex-col justify-between">
+        <div className="lg:col-span-4 bg-panel border border-panel-line rounded-3xl p-4 sm:p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-base font-medium tracking-tight text-slate-900">
@@ -401,7 +401,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
         
         {/* Category Donut */}
-        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 flex flex-col justify-between">
+        <div className="lg:col-span-6 bg-panel border border-panel-line rounded-3xl p-4 sm:p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -532,7 +532,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         </div>
 
         {/* 24-Hour Focus Density */}
-        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 flex flex-col justify-between">
+        <div className="lg:col-span-6 bg-panel border border-panel-line rounded-3xl p-4 sm:p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>

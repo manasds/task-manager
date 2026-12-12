@@ -6,7 +6,7 @@ import { formatMinutes, parseLocalDate } from "../utils/workSessions";
 
 interface TaskDetailModalProps {
   activity: Activity;
-  /** Saves edited notes (on close, only if changed) and checklist ticks (immediately). */
+  /** Saves edited notes on explicit save or edit and checklist ticks (immediately). */
   onSave: (activity: Activity) => void;
   onClose: () => void;
   /** Open the full edit form instead, with the latest saved notes. */
@@ -37,7 +37,9 @@ const iconButton =
 
 /** Quick view of a task. Notes and checklist ticks can be edited here; everything else opens the full form. */
 export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ activity, onSave, onClose, onEdit }) => {
-  const [notes, setNotes] = useState(activity.description ?? "");
+  const [draftNotes, setNotes] = useState<string | null>(null);
+  const notes = draftNotes ?? activity.description ?? "";
+  const dirty = notes.trim() !== (activity.description ?? "").trim();
   const category = CATEGORIES[activity.category];
   const priority = PRIORITY_CONFIG[activity.priority];
   const status = STATUS_COLUMNS.find((c) => c.id === activity.status);
@@ -46,7 +48,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ activity, onSa
   const saveNotes = (): Activity => {
     const trimmed = notes.trim();
 
-    if (trimmed === (activity.description ?? "")) return activity;
+    if (!dirty) return activity;
     const updated = { ...activity, description: trimmed || undefined };
     onSave(updated);
 
@@ -65,22 +67,25 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ activity, onSa
     onClose();
   };
 
-  // Re-attached each render so Escape saves the latest notes.
+  const dismiss = React.useCallback(() => {
+    if (!dirty || window.confirm("Discard unsaved changes?")) onClose();
+  }, [dirty, onClose]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape" && !e.repeat) dismiss();
     };
 
     document.addEventListener("keydown", onKeyDown);
 
     return () => document.removeEventListener("keydown", onKeyDown);
-  });
+  }, [dismiss]);
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/50 backdrop-blur-xs"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) close();
+        if (e.target === e.currentTarget) dismiss();
       }}
     >
       <div
@@ -120,7 +125,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ activity, onSa
               >
                 <Pencil className="h-4 w-4" />
               </button>
-              <button type="button" onClick={close} className={iconButton} aria-label="Close">
+              <button type="button" onClick={dismiss} className={iconButton} aria-label="Close">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -147,7 +152,9 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ activity, onSa
             </Detail>
             <Detail icon={Timer} label="Time logged">
               {formatMinutes(activity.actualMinutes)}
-              <span className="text-slate-400"> of {formatMinutes(activity.estimatedMinutes)}</span>
+              {activity.estimatedMinutes > 0 && (
+                <span className="text-slate-400"> of {formatMinutes(activity.estimatedMinutes)}</span>
+              )}
             </Detail>
           </div>
         </div>
@@ -202,7 +209,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({ activity, onSa
               onClick={close}
               className="btn-ink h-9 px-5 text-sm font-medium rounded-xl"
             >
-              Done
+              {dirty ? "Save notes" : "Done"}
             </button>
           </div>
         </div>

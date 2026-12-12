@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Activity } from '../types/activity';
 import {
+  addWorkedMinutes,
+  focusSessions,
+  pauseFocus,
   createManualSession,
   datesWithLoggedMinutes,
   timerElapsedSeconds,
@@ -224,5 +227,40 @@ describe('datesWithLoggedMinutes', () => {
 
       assert.equal(dates.has(date), loggedMinutesOnDate(activities, date) > 0, date);
     }
+  });
+});
+
+describe('focus session history', () => {
+  const start = Date.parse('2026-12-10T09:00:00Z');
+  const minute = 60_000;
+  const timer = { activityId: 'a', isRunning: true, startedAt: new Date(start).toISOString(), secondsElapsed: 0 };
+
+  it('keeps the original work hours when saved much later while paused', () => {
+    const paused = pauseFocus(timer, start + 25 * minute);
+    const sessions = focusSessions(paused, start + 120 * minute);
+    assert.deepEqual(sessions.map(s => [s.start, s.end, s.minutes]), [
+      [timer.startedAt, '2026-12-10T09:25:00.000Z', 25],
+    ]);
+  });
+
+  it('excludes breaks and rounds the full elapsed time only once', () => {
+    const paused = pauseFocus(timer, start + 90_000);
+    const resumed = { ...paused, isRunning: true, startedAt: new Date(start + 60 * minute).toISOString() };
+    const sessions = focusSessions(resumed, start + 60 * minute + 90_000);
+    assert.deepEqual(sessions.map(s => s.minutes), [2, 1]);
+    assert.equal(sessions[0].end, '2026-12-10T09:01:30.000Z');
+    assert.equal(sessions[1].end, '2026-12-10T10:01:30.000Z');
+  });
+
+  it('adds worked time without restarting or double counting the running stretch', () => {
+    const adjusted = addWorkedMinutes(timer, 5, start + minute);
+    const sessions = focusSessions(adjusted, start + 10 * minute);
+    assert.equal(sessions[0].end, timer.startedAt);
+    assert.deepEqual(sessions.map(s => s.minutes), [5, 10]);
+  });
+
+  it('retains previously accumulated minutes on older paused timers', () => {
+    const sessions = focusSessions({ activityId: 'a', isRunning: false, secondsElapsed: 300 }, start);
+    assert.deepEqual(sessions.map(s => s.minutes), [5]);
   });
 });

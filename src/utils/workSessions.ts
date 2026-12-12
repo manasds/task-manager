@@ -20,17 +20,66 @@ export function parseLocalDate(date: string): Date {
   return new Date(year, month - 1, day, 0, 0, 0, 0);
 }
 
-export function createWorkSession(activityId: string, minutes: number): WorkSession {
-  const end = new Date();
-  const start = new Date(end.getTime() - minutes * 60 * 1000);
+/** Freeze the running stretch without counting time spent paused. */
+export function pauseFocus(timer: FocusTimerSnapshot, nowMs = Date.now()): FocusTimerSnapshot {
+  if (!timer.isRunning) return timer;
+  const secondsElapsed = timerElapsedSeconds(timer, nowMs);
+  const seconds = secondsElapsed - timer.secondsElapsed;
+  const stretches = [...(timer.stretches ?? [])];
 
-  return {
-    id: crypto.randomUUID(),
-    activityId,
-    start: start.toISOString(),
-    end: end.toISOString(),
-    minutes,
-  };
+  if (seconds > 0) stretches.push({ endMs: nowMs, seconds });
+
+  return { ...timer, secondsElapsed, stretches, isRunning: false, startedAt: undefined };
+}
+
+/** Manual time is credited before the current stretch, without extending the live clock. */
+export function addWorkedMinutes(timer: FocusTimerSnapshot, minutes: number, nowMs = Date.now()): FocusTimerSnapshot {
+  const stretches = [...(timer.stretches ?? [])];
+  const endMs = timer.startedAt ? Date.parse(timer.startedAt) : nowMs;
+  const seconds = minutes * 60;
+
+  let cursor = endMs;
+
+  for (const part of [...stretches].sort((a, b) => b.endMs - a.endMs)) {
+    const start = part.endMs - part.seconds * 1000;
+
+    if (cursor > start && cursor - seconds * 1000 < part.endMs) cursor = start;
+  }
+
+  stretches.push({ endMs: cursor, seconds });
+
+  return { ...timer, stretches, secondsElapsed: timer.secondsElapsed + seconds };
+}
+
+export function focusSessions(timer: FocusTimerSnapshot, nowMs = Date.now()): WorkSession[] {
+  const paused = pauseFocus(timer, nowMs);
+  const stretches = [...(paused.stretches ?? [])];
+  // Older snapshots stored a total without timestamps for previous stretches.
+  const legacy = paused.secondsElapsed - stretches.reduce((sum, part) => sum + part.seconds, 0);
+
+  if (legacy > 0) stretches.unshift({ endMs: timer.startedAt ? Date.parse(timer.startedAt) : nowMs, seconds: legacy });
+
+  let elapsed = 0;
+  let credited = 0;
+  const sessions: WorkSession[] = [];
+
+  for (const { endMs, seconds } of stretches) {
+    elapsed += seconds;
+    // Round the cumulative total once so frequent pauses never inflate the logged minutes.
+    const minutes = Math.round(elapsed / 60) - credited;
+
+    if (minutes <= 0) continue;
+    credited += minutes;
+    sessions.push({
+      id: crypto.randomUUID(),
+      activityId: timer.activityId,
+      start: new Date(endMs - minutes * 60_000).toISOString(),
+      end: new Date(endMs).toISOString(),
+      minutes,
+    });
+  }
+
+  return sessions;
 }
 
 /** A session logged by hand: `minutes` of work starting at local `date` + `time` ('HH:MM'). */

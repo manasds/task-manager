@@ -477,7 +477,7 @@ export function CalendarView({
           setRailSheetOpen(false);
         }}
       />
-      <div className="my-5 border-t border-slate-200" />
+      <div className="my-5 border-t border-panel-line" />
       <LoggedSummary
         dayLabel={selectedDayLabel}
         stats={loggedStats}
@@ -487,14 +487,14 @@ export function CalendarView({
           onViewActivity(activity);
         }}
       />
-      <div className="my-5 border-t border-slate-200" />
+      <div className="my-5 border-t border-panel-line" />
       <UpcomingRail items={upcomingItems} today={now} now={now} onSelectItem={selectItem} />
     </>
   );
 
   return (
     <div className="mx-auto max-w-[1600px] md:px-6 md:pt-5">
-      <div className="relative flex h-[calc(100dvh-18.75rem)] min-h-[520px] flex-col overflow-hidden border-y border-slate-200 bg-white md:h-[calc(100dvh-12.5rem)] md:min-h-[640px] md:rounded-3xl md:border">
+      <div className="relative flex h-[calc(100dvh-18.75rem)] min-h-[520px] flex-col overflow-hidden border-y border-panel-line bg-panel md:h-[calc(100dvh-12.5rem)] md:min-h-[640px] md:rounded-3xl md:border">
         <DndContext
           sensors={sensors}
           collisionDetection={collisionDetection}
@@ -526,7 +526,7 @@ export function CalendarView({
               </>
             )}
 
-            <section className="flex min-w-0 flex-1 flex-col bg-white">
+            <section className="flex min-w-0 flex-1 flex-col bg-panel">
               <CalendarHeader
                 title={title}
                 subtitle={subtitle}
@@ -590,7 +590,7 @@ export function CalendarView({
               )}
             </section>
 
-            <aside className="hidden w-[284px] shrink-0 overflow-y-auto border-l border-slate-200 bg-white px-5 py-4 lg:block">
+            <aside className="hidden w-[284px] shrink-0 overflow-y-auto border-l border-panel-line bg-panel px-5 py-4 lg:block">
               {rail}
             </aside>
           </div>

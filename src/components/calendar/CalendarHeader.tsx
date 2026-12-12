@@ -37,7 +37,7 @@ export function CalendarHeader({
   onOpenRail,
 }: CalendarHeaderProps) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-slate-200 px-3 py-3 md:px-4">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-panel-line px-3 py-3 md:px-4">
       {/* While open, the sidebar carries its own toggle. */}
       {!sidebarOpen && (
         <button

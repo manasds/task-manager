@@ -87,7 +87,7 @@ const BoardViewBase: React.FC<BoardViewProps> = ({
     }
 
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.trim().toLowerCase();
       const matchTitle = act.title.toLowerCase().includes(q);
       const matchDesc = act.description?.toLowerCase().includes(q);
 

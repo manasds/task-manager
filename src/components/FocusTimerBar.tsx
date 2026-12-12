@@ -7,14 +7,13 @@ import {
 } from 'lucide-react';
 import { Activity, CATEGORIES } from '../types/activity';
 import { FocusTimerSnapshot } from '../types/document';
-import { formatMinutes, timerElapsedSeconds } from '../utils/workSessions';
+import { addWorkedMinutes, formatMinutes, pauseFocus, timerElapsedSeconds } from '../utils/workSessions';
 
 /** Rendered only while a timer runs on an existing task. */
 interface FocusTimerBarProps {
   activity: Activity;
   timer: FocusTimerSnapshot;
   onTimerChange: (timer: FocusTimerSnapshot) => void;
-  onCompleteActivity: (activityId: string) => void;
   /** Stop the timer, saving any elapsed time. */
   onStop: () => void;
 }
@@ -37,7 +36,6 @@ export const FocusTimerBar: React.FC<FocusTimerBarProps> = ({
   activity,
   timer,
   onTimerChange,
-  onCompleteActivity,
   onStop,
 }) => {
   const [, setTick] = useState(0);
@@ -52,9 +50,6 @@ export const FocusTimerBar: React.FC<FocusTimerBarProps> = ({
 
   const secondsElapsed = timerElapsedSeconds(timer);
   const categoryMeta = CATEGORIES[activity.category] || CATEGORIES.build;
-  const isCompleted = activity.status === 'completed';
-  const pendingMinutes = Math.max(1, Math.round(secondsElapsed / 60));
-
   // Progress counts time already logged on the task plus the running clock.
   const estimateMinutes = activity.estimatedMinutes || 0;
   const spentMinutes = (activity.actualMinutes || 0) + secondsElapsed / 60;
@@ -64,18 +59,14 @@ export const FocusTimerBar: React.FC<FocusTimerBarProps> = ({
 
   const handleToggleTimer = () => {
     if (timer.isRunning) {
-      onTimerChange({ ...timer, secondsElapsed, isRunning: false, startedAt: undefined });
+      onTimerChange(pauseFocus(timer));
     } else {
       onTimerChange({ ...timer, isRunning: true, startedAt: new Date().toISOString() });
     }
   };
 
   const handleAddFiveMinutes = () => {
-    onTimerChange({ ...timer, secondsElapsed: timer.secondsElapsed + 300 });
-  };
-
-  const handleCompleteAndLog = () => {
-    onCompleteActivity(activity.id);
+    onTimerChange(addWorkedMinutes(timer, 5));
   };
 
   return (
@@ -164,34 +155,24 @@ export const FocusTimerBar: React.FC<FocusTimerBarProps> = ({
               <button
                 onClick={handleAddFiveMinutes}
                 className={`${quietButton} gap-0.5 px-2 text-xs font-semibold tabular-nums`}
-                title="Add 5 minutes"
-                aria-label="Add 5 minutes"
+                title="Add 5 minutes of work to this session"
+                aria-label="Add 5 minutes of work to this session"
               >
                 <Plus className="w-3.5 h-3.5" />
-                5m
+                5m worked
               </button>
             </div>
 
-            <div className="flex items-center gap-1">
-              <button
-                onClick={onStop}
-                className={`${quietButton} px-2.5 text-xs font-semibold whitespace-nowrap tabular-nums`}
-                title="Stop the timer and save time"
-              >
-                {secondsElapsed >= 30 ? `Log ${formatMinutes(pendingMinutes)}` : 'Log'}
-              </button>
-
-              {!isCompleted && (
-                <button
-                  onClick={handleCompleteAndLog}
-                  className={`${controlButton} gap-1.5 px-2.5 text-xs font-semibold text-slate-400 hover:text-emerald-300 hover:bg-white/10 whitespace-nowrap`}
-                  title="Finish the task: save time and mark it done"
-                >
-                  <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                  Mark done
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={onStop}
+              className={`${quietButton} gap-1.5 px-2.5 text-xs font-semibold whitespace-nowrap`}
+              title="Stop the timer and log time to this activity"
+              aria-label="Done, stop the timer and log time to this activity"
+            >
+              <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden />
+              Done
+            </button>
           </div>
         </div>
       </div>

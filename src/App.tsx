@@ -19,7 +19,7 @@ import { GuestSignInNudge, GuestTaskLimitModal } from './components/GuestSignInP
 import { useSessionPersistence } from './hooks/useSessionPersistence';
 import { applyRemoteActivities } from './utils/syncPolicy';
 import { finishesTask, mergeTaskEdit, moveToStatus } from './utils/taskTransitions';
-import { createWorkSession, formatMinutes, timerElapsedSeconds } from './utils/workSessions';
+import { focusSessions, formatMinutes, totalSessionMinutes } from './utils/workSessions';
 import { countGuestTasks, guestAtLimit, GUEST_TASK_LIMIT, shouldNudgeGuest } from './utils/guestLimits';
 
 // Only one view and usually no modal is on screen, so these load on first use.
@@ -180,7 +180,6 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
   }, [hydrated, activities, dailyGoalMinutes, currentDocument, timer, persistLocal]);
 
   const handleTabChange = useCallback((tab: ActiveTab) => {
-    if (tab === 'calendar') setCalendarDate(getTodayDateString());
     setActiveTab(tab);
 
     try {
@@ -190,35 +189,25 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
     }
   }, [tabPreferenceKey]);
 
-  /** Add a work session ending now to an activity. */
-  const logMinutes = useCallback((activityId: string, minutes: number) => {
-    const now = new Date().toISOString();
-    const session = createWorkSession(activityId, minutes);
-    setActivities((prev) =>
-      prev.map((a) => {
-        if (a.id !== activityId) return a;
+  const saveTimer = useCallback((current: FocusTimerSnapshot): number => {
+    const sessions = focusSessions(current);
+    const minutes = totalSessionMinutes(sessions);
 
-        return {
-          ...a,
-          actualMinutes: (a.actualMinutes || 0) + minutes,
-          workSessions: [...(a.workSessions ?? []), session],
-          updatedAt: now,
-        };
-      })
-    );
+    if (!minutes) return 0;
+    const updatedAt = new Date().toISOString();
+    setActivities((prev) => prev.map((a) => {
+      if (a.id !== current.activityId) return a;
+
+      return {
+        ...a,
+        actualMinutes: (a.actualMinutes || 0) + minutes,
+        workSessions: [...(a.workSessions ?? []), ...sessions].sort((x, y) => Date.parse(x.start) - Date.parse(y.start)),
+        updatedAt,
+      };
+    }));
+
+    return minutes;
   }, []);
-
-  /** Save a timer's elapsed time (rounded to minutes) and return what was saved. */
-  const saveTimer = useCallback(
-    (current: FocusTimerSnapshot): number => {
-      const minutes = Math.round(timerElapsedSeconds(current) / 60);
-
-      if (minutes > 0) logMinutes(current.activityId, minutes);
-
-      return minutes;
-    },
-    [logMinutes]
-  );
 
   /** A task just finished, however it was done: end its focus timer and save the time. */
   const endTimerOnFinish = useCallback(
@@ -402,11 +391,6 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
     setTimer(null);
     showToast(saved > 0 ? `Focus stopped · saved ${formatMinutes(saved)}` : 'Focus stopped · under a minute, nothing logged');
   }, [saveTimer, showToast]);
-
-  const handleCompleteActivity = useCallback(
-    (activityId: string) => handleMoveActivityStatus(activityId, 'completed'),
-    [handleMoveActivityStatus]
-  );
 
   const handleExportData = () => {
     const dataStr =
@@ -610,7 +594,6 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
           activity={activeTimerTask}
           timer={timer}
           onTimerChange={setTimer}
-          onCompleteActivity={handleCompleteActivity}
           onStop={handleStopTimer}
         />
       )}

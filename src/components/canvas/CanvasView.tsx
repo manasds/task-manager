@@ -16,7 +16,7 @@ import {
 import { signInWithGoogle } from '@/auth/client';
 import { canvasKindSchema, type CanvasKind, type CanvasSection, type CanvasTile } from '@/types/canvas';
 import { detectKind, getDomain, getYouTubeId, positionBetween } from '@/utils/canvas';
-import { boundsOf, boxRect, CARD_H, CARD_W, freeSpot, type Point, type Rect } from '@/utils/canvasBoard';
+import { boundsOf, boxRect, CARD_H, CARD_W, freeSpot, sectionSpot, type Point, type Rect } from '@/utils/canvasBoard';
 import CanvasBoard, { type BoardHandle, type TileDrop } from './CanvasBoard';
 import { KIND_META } from './LinkCard';
 import PhoneCanvas, { UNSORTED } from './PhoneCanvas';
@@ -452,6 +452,13 @@ export default function CanvasView() {
 
     if (!section) return;
     const next = { ...section, ...change };
+
+    if (change.x !== undefined || change.y !== undefined || change.cols !== undefined) {
+      const counts = sectionCounts(tiles);
+      const fullRect = (s: CanvasSection) => boxRect(s, counts.get(s.id) ?? 0);
+      Object.assign(next, sectionSpot(fullRect(next), sections.filter(s => s.id !== id).map(fullRect)));
+    }
+
     const nextSections = sections.map(s => (s.id === id ? next : s));
     const settled = settleLoose(tiles, nextSections);
     commit(settled.tiles, nextSections, async () => {

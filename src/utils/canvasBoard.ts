@@ -107,12 +107,41 @@ export function fitCamera(rect: Rect, view: Viewport, pad: number, maxZoom: numb
   return { z, x: (view.width - rect.w * z) / 2 - rect.x * z, y: (view.height - rect.h * z) / 2 - rect.y * z };
 }
 
-/** Keep at most one screen of empty canvas between the view and the content on every side. */
+/** Find the closest clear position using the edges of neighbouring sections. */
+export function sectionSpot(rect: Rect, others: Rect[]): Point {
+  const gap = 12;
+  const clear = (x: number, y: number) => !others.some(b => overlaps({ ...rect, x, y }, b, gap));
+
+  if (clear(rect.x, rect.y)) return { x: rect.x, y: rect.y };
+
+  const xs = [rect.x, ...others.flatMap(b => [b.x - rect.w - gap, b.x + b.w + gap])];
+  const ys = [rect.y, ...others.flatMap(b => [b.y - rect.h - gap, b.y + b.h + gap])];
+  let best = { x: rect.x, y: rect.y };
+  let distance = Infinity;
+
+  for (const x of xs) {
+    for (const y of ys) {
+      const d = (x - rect.x) ** 2 + (y - rect.y) ** 2;
+
+      if (d < distance && clear(x, y)) {
+        best = { x, y };
+        distance = d;
+      }
+    }
+  }
+
+  return best;
+}
+
+/** Keep part of the board within reach, even after a large trackpad swipe. */
 export function clampCamera(cam: Camera, content: Rect, view: Viewport): Camera {
+  const dx = Math.min(120, view.width / 3, content.w * cam.z);
+  const dy = Math.min(120, view.height / 3, content.h * cam.z);
+
   return {
     z: cam.z,
-    x: Math.min(view.width - content.x * cam.z, Math.max(-(content.x + content.w) * cam.z, cam.x)),
-    y: Math.min(view.height - content.y * cam.z, Math.max(-(content.y + content.h) * cam.z, cam.y)),
+    x: Math.min(view.width - dx - content.x * cam.z, Math.max(dx - (content.x + content.w) * cam.z, cam.x)),
+    y: Math.min(view.height - dy - content.y * cam.z, Math.max(dy - (content.y + content.h) * cam.z, cam.y)),
   };
 }
 

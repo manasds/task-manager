@@ -84,7 +84,7 @@ export function UnscheduledTray({ items, open, onToggle, dayLabel, addable, onAd
   const { setNodeRef, isOver } = useDroppable({ id: TRAY_DROP_ID });
 
   return (
-    <div ref={setNodeRef} className={`border-t border-slate-200 transition-colors ${isOver ? 'bg-slate-50' : 'bg-white'}`}>
+    <div ref={setNodeRef} className={`border-t border-panel-line transition-colors ${isOver ? 'bg-slate-50' : 'bg-panel'}`}>
       <div className="flex h-11 items-center gap-2 pr-4">
         <button
           type="button"

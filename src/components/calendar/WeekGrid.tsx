@@ -135,7 +135,7 @@ function DayRow({
 
   return (
     <div
-      className="flex min-h-14 basis-0 border-b border-slate-200 last:border-b-0"
+      className="flex min-h-14 basis-0 border-b border-panel-line last:border-b-0"
       // Busy days take a bigger share of the panel; empty days shrink toward their minimum.
       style={{ flexGrow: items.length > 0 ? 2 + lanes : 1 }}
     >
@@ -144,8 +144,8 @@ function DayRow({
         onClick={() => onSelectDay(day)}
         aria-pressed={selected}
         aria-label={format(day, 'EEEE, MMMM d')}
-        className={`sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r border-slate-200 px-3 text-left text-[13px] outline-none hover:bg-slate-100 focus-visible:bg-slate-100 ${
-          weekend ? 'bg-(--cal-bg)' : 'bg-white'
+        className={`sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r border-panel-line px-3 text-left text-[13px] outline-none hover:bg-slate-100 focus-visible:bg-slate-100 ${
+          weekend ? 'bg-(--cal-bg)' : 'bg-panel'
         } ${selected ? 'shadow-[inset_2px_0_0_var(--color-slate-900)]' : ''}`}
         style={{ width: GUTTER_WIDTH }}
       >
@@ -266,9 +266,9 @@ export function WeekGrid({
     <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
       <div className="relative flex min-h-full w-max flex-col">
         {/* Hour header */}
-        <div className="sticky top-0 z-30 flex h-10 shrink-0 border-b border-slate-200 bg-white">
+        <div className="sticky top-0 z-30 flex h-10 shrink-0 border-b border-panel-line bg-panel">
           <div
-            className="sticky left-0 z-10 flex shrink-0 items-center border-r border-slate-200 bg-white px-3 text-[12px] text-slate-500"
+            className="sticky left-0 z-10 flex shrink-0 items-center border-r border-panel-line bg-panel px-3 text-[12px] text-slate-500"
             style={{ width: GUTTER_WIDTH }}
           >
             {timezoneLabel(now)}

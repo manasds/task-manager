@@ -247,7 +247,7 @@ export function DayAgenda({
   if (nowAt === sorted.length) rows.push(<NowMarker key="now" now={now} />);
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-white" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+    <div className="min-h-0 flex-1 overflow-y-auto bg-panel" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
       <div className="px-3 py-3">
         {/* Keeps Unscheduled well below the schedule on light days. */}
         <section aria-label="Schedule" className="flex min-h-[40dvh] flex-col gap-1">

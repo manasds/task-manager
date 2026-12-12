@@ -1,7 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import {
-  Clock,
   CheckCircle2,
   Circle,
   Play,
@@ -89,12 +88,25 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
   const completedSubtasks = activity.subtasks.filter((s) => s.completed).length;
   const totalSubtasks = activity.subtasks.length;
 
-  /** Shared look for the footer's date / checklist / time items. */
+  /** Shared look for the footer's date / checklist items. */
   const metaChip =
     "inline-flex shrink-0 items-center gap-1 text-[11px] font-medium leading-none";
 
   const hasTime = activity.actualMinutes > 0 || activity.estimatedMinutes > 0;
   const hasFooterMeta = Boolean(activity.deadline || totalSubtasks > 0 || hasTime);
+
+  const loggedTime = activity.actualMinutes > 0 ? formatMinutes(activity.actualMinutes) : "";
+  const estimate = activity.estimatedMinutes > 0 ? formatMinutes(activity.estimatedMinutes) : "";
+
+  const timerStyle: React.CSSProperties & { "--timer-color": string } = {
+    "--timer-color": categoryMeta.textColor,
+  };
+
+  const timerLabel = [
+    isTimerActiveForTask ? "Focus session active" : "Start focus timer",
+    loggedTime && `${loggedTime} logged`,
+    estimate && `${estimate} estimated`,
+  ].filter(Boolean).join(", ");
 
   const loggedPercent =
     activity.actualMinutes > 0 && activity.estimatedMinutes > 0
@@ -437,34 +449,6 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
                   {completedSubtasks}/{totalSubtasks}
                 </span>
               )}
-              {hasTime && (
-                <span
-                  className={`${metaChip} text-slate-600`}
-                  title={
-                    activity.actualMinutes > 0 && activity.estimatedMinutes > 0
-                      ? "Logged / estimated time"
-                      : activity.actualMinutes > 0
-                        ? "Total time across all days"
-                        : "Estimated time"
-                  }
-                >
-                  <Clock className="size-3 text-slate-400" aria-hidden />
-                  {activity.actualMinutes > 0 && activity.estimatedMinutes > 0 ? (
-                    <span>
-                      {formatMinutes(activity.actualMinutes)}{" "}
-                      <span className="text-slate-400 font-normal">
-                        / {formatMinutes(activity.estimatedMinutes)}
-                      </span>
-                    </span>
-                  ) : activity.actualMinutes > 0 ? (
-                    formatMinutes(activity.actualMinutes)
-                  ) : (
-                    <span className="text-slate-500">
-                      {formatMinutes(activity.estimatedMinutes)}
-                    </span>
-                  )}
-                </span>
-              )}
             </div>
           )}
 
@@ -487,43 +471,39 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
             <button
               type="button"
               onClick={handleStartTimer}
-              title={
-                isTimerActiveForTask
-                  ? "Focus session active"
-                  : "Start focus timer on this activity"
-              }
-              aria-label={
-                isTimerActiveForTask
-                  ? "Focus session active"
-                  : "Start focus timer"
-              }
-              className={`size-7 max-sm:size-9 rounded-full transition-[color,background-color,border-color,opacity] flex items-center justify-center ${
-                isTimerActiveForTask
-                  ? "btn-ink"
-                  : isCompleted
-                    ? "btn-paper opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
-                    : "btn-paper opacity-70 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
-              }`}
+              title={timerLabel}
+              aria-label={timerLabel}
+              style={hasTime ? timerStyle : undefined}
+              className={hasTime
+                ? "task-timer relative inline-flex h-7 max-sm:h-9 items-center justify-center gap-1.5 overflow-hidden rounded-[10px] bg-transparent px-2 text-[11.5px] font-semibold tabular-nums whitespace-nowrap transition-shadow"
+                : `size-7 max-sm:size-9 rounded-full transition-[color,background-color,border-color,opacity] flex items-center justify-center ${
+                    isTimerActiveForTask
+                      ? "btn-ink"
+                      : isCompleted
+                        ? "btn-paper opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                        : "btn-paper opacity-70 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                  }`}
             >
-              <Play className="w-3 h-3 fill-current translate-x-px" />
+              <Play className="w-3 h-3 fill-current translate-x-px" aria-hidden />
+              {hasTime && (
+                <span>
+                  {loggedTime || estimate}
+                  {loggedTime && estimate && (
+                    <span className="font-medium opacity-80"> / {estimate}</span>
+                  )}
+                </span>
+              )}
+              {loggedPercent > 0 && !isCompleted && (
+                <span
+                  aria-hidden
+                  className="absolute bottom-0 left-0 h-0.5 opacity-65 transition-[width] duration-300"
+                  style={{ width: `${loggedPercent}%`, backgroundColor: categoryMeta.color }}
+                />
+              )}
             </button>
           </div>
         </div>
       </div>
-      {loggedPercent > 0 && !isCompleted && (
-        <div
-          className="task-card-progress absolute inset-x-0 bottom-0 h-[2px] bg-slate-900/[0.06] pointer-events-none"
-          aria-hidden="true"
-        >
-          <span
-            className="block h-full rounded-r-full transition-[width] duration-300"
-            style={{
-              width: `${loggedPercent}%`,
-              backgroundColor: categoryMeta.color,
-            }}
-          />
-        </div>
-      )}
     </div>
   );
 };

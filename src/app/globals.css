@@ -7,6 +7,8 @@
   --color-tray: var(--tray);
   /* Page background: pure white in light, near-black in dark. */
   --color-page: var(--page);
+  --color-panel: var(--panel);
+  --color-panel-line: var(--panel-line);
 }
 
 /* ───────────── Palette ─────────────
@@ -129,6 +131,17 @@
 }
 
 /* Refined light-mode priority calm and subtle hover lift on task cards. */
+.task-timer {
+  color: var(--timer-color);
+  box-shadow: 0 0 0 1px var(--timer-line, var(--color-slate-200)), 0 2px 3px #10102310;
+}
+.task-timer:hover,
+.task-card[data-timer-active="true"] .task-timer {
+  box-shadow: 0 0 0 1px currentColor, 0 2px 4px #10102312;
+}
+.task-timer:active {
+  box-shadow: 0 0 0 1px currentColor, inset 0 1px 3px #10102318;
+}
 .task-card {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 12px rgb(0 0 0 / 0.035);
 }
@@ -188,6 +201,8 @@ select:not([multiple]) {
    that flip to a light fill, and pastel fills swapped for deep tints of the same hue. */
 :root {
   --page: #fff;
+  --panel: #fff;
+  --panel-line: var(--color-slate-200);
   --surface: #fff;
   --tray: #f4f4f5;
   --scrollbar-thumb: #d4d4d8;
@@ -218,13 +233,15 @@ select:not([multiple]) {
   & {
     color-scheme: dark;
     --page: #0b0b0d;
+    --panel: #111115;
+    --panel-line: rgb(255 255 255 / 0.07);
     --surface: #1c1c1f;
     --tray: #141416;
     --scrollbar-thumb: #52525c;
     --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238d8d98' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    --cal-bg: #18181a; /* a shade under the surface, so weekend rows recede without turning black */
+    --cal-bg: var(--page);
     --grid-line: rgb(255 255 255 / 0.05);
-    --chart-track: #2a2a2f;
+    --chart-track: #232327;
     --now: #ff8a3d;
 
     --btn-a: #ececef; --btn-b: #cfcfd5; --btn-line: #ececef; --btn-ink: #18181b; --btn-hi: rgb(255 255 255 / 0.7);
@@ -370,7 +387,7 @@ select:not([multiple]) {
 
   /* Task board hierarchy: deep recessed trays, top-lit active cards, matte done cards, quiet chrome. */
   .board-column {
-    background: linear-gradient(180deg, #111115 0%, #0d0d10 100%);
+    background: linear-gradient(180deg, var(--panel) 0%, #0d0d10 100%);
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.055);
   }
   .board-column[data-drop-active="true"] {
@@ -441,8 +458,9 @@ select:not([multiple]) {
   .task-card-priority.text-blue-700 {
     color: #8594bf;
   }
-  .task-card-progress {
-    background-color: rgb(255 255 255 / 0.07);
+  .task-timer {
+    color: color-mix(in srgb, var(--timer-color) 45%, white);
+    --timer-line: rgb(255 255 255 / 0.16);
   }
   .task-card-done {
     background: #111115;

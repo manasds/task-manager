@@ -29,6 +29,8 @@ export interface FocusTimerSnapshot {
   isRunning: boolean;
   /** When the current running stretch began (ISO), so a reload keeps counting. */
   startedAt?: string;
+  /** Finished stretches, retained across pauses and reloads until the session is saved. */
+  stretches?: { endMs: number; seconds: number }[];
 }
 
 export interface PersistedDocument {
