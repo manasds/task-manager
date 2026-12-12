@@ -40,6 +40,13 @@ interface TaskCardProps {
   isTimerActiveForTask?: boolean;
 }
 
+const PRIORITY_BARS: Record<Activity["priority"], number> = {
+  low: 1,
+  medium: 2,
+  high: 3,
+  urgent: 3,
+};
+
 const TaskCardBase: React.FC<TaskCardProps> = ({
   activity,
   index,
@@ -86,9 +93,15 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
   const metaChip =
     "inline-flex shrink-0 items-center gap-1 text-[11px] font-medium leading-none";
 
-  const hasFooterMeta = Boolean(
-    activity.deadline || totalSubtasks > 0 || activity.actualMinutes > 0,
-  );
+  const hasTime = activity.actualMinutes > 0 || activity.estimatedMinutes > 0;
+  const hasFooterMeta = Boolean(activity.deadline || totalSubtasks > 0 || hasTime);
+
+  const loggedPercent =
+    activity.actualMinutes > 0 && activity.estimatedMinutes > 0
+      ? Math.min(100, Math.round((activity.actualMinutes / activity.estimatedMinutes) * 100))
+      : 0;
+
+  const priorityBars = PRIORITY_BARS[activity.priority] ?? 2;
 
   React.useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -203,7 +216,7 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
       tabIndex={0}
       data-timer-active={isTimerActiveForTask || undefined}
       data-dragging={isDragging || undefined}
-      className={`task-card group relative box-border bg-white rounded-2xl border card-lift cursor-pointer outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500/40 transition-[color,background-color,border-color,box-shadow,opacity,filter] duration-200 select-none touch-manipulation ${
+      className={`task-card group relative overflow-hidden box-border bg-white rounded-2xl border card-lift cursor-pointer outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500/40 transition-[color,background-color,border-color,box-shadow,opacity,filter] duration-200 select-none touch-manipulation ${
         isDragging
           ? "opacity-40 scale-[0.98] border-indigo-400"
           : isTimerActiveForTask
@@ -214,9 +227,9 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
       }`}
     >
       <div className="p-3.5 space-y-2.5">
-        {/* Top Header: Unboxed metadata with typographic separators */}
+        {/* Top Header: Category chip and priority signal */}
         <div className="flex items-center justify-between gap-1.5 text-xs">
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             <span
               className="inline-flex items-center gap-1.5 min-w-0 rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-none"
               style={{
@@ -232,16 +245,19 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
               />
               <span className="truncate">{shortCategory}</span>
             </span>
-            <span className="text-slate-300 shrink-0" aria-hidden="true">
-              ·
-            </span>
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-slate-500">
-              {activity.estimatedMinutes}m
-            </span>
-            <span className="text-slate-300 shrink-0" aria-hidden="true">
-              ·
-            </span>
-            <span className={`task-card-priority shrink-0 text-[11px] font-medium ${priorityMeta.textColor}`}>
+            <span
+              className={`task-card-priority inline-flex items-center gap-1 shrink-0 text-[11px] font-medium ${priorityMeta.textColor}`}
+            >
+              <span className="inline-flex items-end gap-[1.5px] h-[9px]" aria-hidden="true">
+                {[1, 2, 3].map((bar) => (
+                  <span
+                    key={bar}
+                    className={`w-[2px] rounded-[1px] ${
+                      bar === 1 ? "h-[3.5px]" : bar === 2 ? "h-[6px]" : "h-[9px]"
+                    } ${bar <= priorityBars ? "bg-current" : "bg-current opacity-20"}`}
+                  />
+                ))}
+              </span>
               {priorityMeta.label}
             </span>
           </div>
@@ -421,13 +437,32 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
                   {completedSubtasks}/{totalSubtasks}
                 </span>
               )}
-              {activity.actualMinutes > 0 && (
+              {hasTime && (
                 <span
                   className={`${metaChip} text-slate-600`}
-                  title="Total time across all days"
+                  title={
+                    activity.actualMinutes > 0 && activity.estimatedMinutes > 0
+                      ? "Logged / estimated time"
+                      : activity.actualMinutes > 0
+                        ? "Total time across all days"
+                        : "Estimated time"
+                  }
                 >
                   <Clock className="size-3 text-slate-400" aria-hidden />
-                  {formatMinutes(activity.actualMinutes)}
+                  {activity.actualMinutes > 0 && activity.estimatedMinutes > 0 ? (
+                    <span>
+                      {formatMinutes(activity.actualMinutes)}{" "}
+                      <span className="text-slate-400 font-normal">
+                        / {formatMinutes(activity.estimatedMinutes)}
+                      </span>
+                    </span>
+                  ) : activity.actualMinutes > 0 ? (
+                    formatMinutes(activity.actualMinutes)
+                  ) : (
+                    <span className="text-slate-500">
+                      {formatMinutes(activity.estimatedMinutes)}
+                    </span>
+                  )}
                 </span>
               )}
             </div>
@@ -465,7 +500,9 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
               className={`size-7 max-sm:size-9 rounded-full transition-[color,background-color,border-color,opacity] flex items-center justify-center ${
                 isTimerActiveForTask
                   ? "btn-ink"
-                  : "btn-paper opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                  : isCompleted
+                    ? "btn-paper opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                    : "btn-paper opacity-70 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
               }`}
             >
               <Play className="w-3 h-3 fill-current translate-x-px" />
@@ -473,6 +510,20 @@ const TaskCardBase: React.FC<TaskCardProps> = ({
           </div>
         </div>
       </div>
+      {loggedPercent > 0 && !isCompleted && (
+        <div
+          className="task-card-progress absolute inset-x-0 bottom-0 h-[2px] bg-slate-900/[0.06] pointer-events-none"
+          aria-hidden="true"
+        >
+          <span
+            className="block h-full rounded-r-full transition-[width] duration-300"
+            style={{
+              width: `${loggedPercent}%`,
+              backgroundColor: categoryMeta.color,
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 };
