@@ -169,32 +169,3 @@ export function isOnScreen(rect: Rect, cam: Camera, view: Viewport): boolean {
     (rect.y + rect.h) * cam.z + cam.y > 0
   );
 }
-
-/** Space kept between a loose card and anything else. */
-const LOOSE_MARGIN = 12;
-
-/**
- * The nearest top-left to `wanted` where a loose card touches none of `blocks`,
- * searched outward in rings so a drop lands as close to where it was let go as it can.
- */
-export function freeSpot(wanted: Point, blocks: Rect[]): Point {
-  const free = (p: Point) => !blocks.some(b => overlaps({ x: p.x, y: p.y, w: CARD_W, h: CARD_H }, b, LOOSE_MARGIN));
-
-  if (free(wanted)) return wanted;
-
-  for (let r = 24; r < 6000; r += 24) {
-    let best: Point | null = null;
-
-    for (let a = 0; a < 360; a += 15) {
-      const p = { x: wanted.x + r * Math.cos((a * Math.PI) / 180), y: wanted.y + r * Math.sin((a * Math.PI) / 180) };
-
-      if (free(p) && (!best || Math.hypot(p.x - wanted.x, p.y - wanted.y) < Math.hypot(best.x - wanted.x, best.y - wanted.y))) {
-        best = p;
-      }
-    }
-
-    if (best) return best;
-  }
-
-  return wanted;
-}

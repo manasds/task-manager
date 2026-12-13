@@ -25,7 +25,7 @@ import {
 } from '@/utils/canvasBoard';
 import { LinkCard, type CardActions } from './LinkCard';
 
-export type TileDrop = { kind: 'section'; sectionId: string; index: number } | { kind: 'loose'; point: Point };
+export type TileDrop = { sectionId: string; index: number };
 
 export interface BoardHandle {
   /** Frame the whole board. */
@@ -39,8 +39,6 @@ interface Props extends CardActions {
   filter: string;
   /** Each section's tiles that pass the current filter, in display order. */
   tilesBySection: Map<string, CanvasTile[]>;
-  /** Tiles placed loose on the canvas that pass the current filter. */
-  looseTiles: CanvasTile[];
   focusId: string | null;
   renamingId: string | null;
   onFocus: (id: string | null) => void;
@@ -129,7 +127,7 @@ const BoardCard = memo(function BoardCard({ tile, x, y, dragging, instant, raise
 });
 
 const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, ref) {
-  const { sections, tilesBySection, looseTiles, focusId, renamingId, onFocus, onOpen, onMoveTile, onMoveSection, onResizeSection } =
+  const { sections, tilesBySection, focusId, renamingId, onFocus, onOpen, onMoveTile, onMoveSection, onResizeSection } =
     props;
 
   const { onToggleDone, onEdit, onDelete } = props;
@@ -180,17 +178,10 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
       boxes.push({ section, rect: boxRect(section, slot + (gapAtEnd ? 1 : 0)), count: slot });
     }
 
-    for (const tile of looseTiles) {
-      if (tile.id === drag?.id) cards.push({ tile, x: drag.x, y: drag.y, dragging: true });
-      else cards.push({ tile, x: tile.x ?? 0, y: tile.y ?? 0, dragging: false });
-    }
-
     const rects = boxes.map(b => b.rect);
 
-    for (const c of cards) if (!c.dragging) rects.push({ x: c.x, y: c.y, w: CARD_W, h: CARD_H });
-
     return { cards, boxes, content: boundsOf(rects) };
-  }, [sections, tilesBySection, looseTiles, drag, moving, resizing]);
+  }, [sections, tilesBySection, drag, moving, resizing]);
 
   const layoutRef = useRef(layout);
 
@@ -400,6 +391,21 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
     }
   };
 
+  const dropAt = (at: Point, tile: CanvasTile) => {
+    // A preview row or extra drop space must never steal a neighbouring section's cards.
+    const { boxes } = layoutRef.current;
+
+    const box =
+      boxes.find(b => contains(boxRect(b.section, tilesBySection.get(b.section.id)?.length ?? 0), at)) ??
+      boxes.find(b => contains({ ...b.rect, h: b.rect.h + DROP_SLACK }, at));
+
+    const target = box?.section.id ?? null;
+    const count = target ? (tilesBySection.get(target)?.length ?? 0) - Number(target === tile.sectionId) : 0;
+    const index = box ? slotIndexAt(box.section, at, count) : 0;
+
+    return { target, index };
+  };
+
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const g = gestureRef.current;
 
@@ -424,16 +430,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
         dragPosRef.current = { x: at.x - g.gx, y: at.y - g.gy };
         g.el.style.left = `${dragPosRef.current.x}px`;
         g.el.style.top = `${dragPosRef.current.y}px`;
-        // A preview row or extra drop space must never steal a neighbouring section's cards.
-        const { boxes } = layoutRef.current;
-
-        const box =
-          boxes.find(b => contains(boxRect(b.section, tilesBySection.get(b.section.id)?.length ?? 0), at)) ??
-          boxes.find(b => contains({ ...b.rect, h: b.rect.h + DROP_SLACK }, at));
-
-        const target = box?.section.id ?? null;
-        const count = target ? (tilesBySection.get(target)?.length ?? 0) - Number(target === g.tile.sectionId) : 0;
-        const index = box ? slotIndexAt(box.section, at, count) : 0;
+        const { target, index } = dropAt(at, g.tile);
         const { x, y } = dragPosRef.current;
         setDrag(prev =>
           !first && prev && prev.target === target && prev.index === index ? prev : { id: g.tile.id, target, index, x, y }
@@ -472,8 +469,12 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
 
     if (g.type === 'card') {
       if (!g.moved) onOpen(g.tile);
-      else if (drag?.target) onMoveTile(g.tile.id, { kind: 'section', sectionId: drag.target, index: drag.index });
-      else onMoveTile(g.tile.id, { kind: 'loose', point: dragPosRef.current });
+      else {
+        const { target, index } = dropAt(toCanvas(e.clientX, e.clientY), g.tile);
+
+        if (target) onMoveTile(g.tile.id, { sectionId: target, index });
+      }
+
       setDrag(null);
     } else if (g.type === 'move') {
       if (g.moved && moving) onMoveSection(g.id, { x: moving.x, y: moving.y });

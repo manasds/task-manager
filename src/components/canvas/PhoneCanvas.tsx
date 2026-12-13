@@ -17,18 +17,12 @@ import type { CanvasSection, CanvasTile } from '@/types/canvas';
 import { getDomain } from '@/utils/canvas';
 import { KIND_META, coverImage, type CardActions } from './LinkCard';
 
-/** The id the phone view uses for links placed loose on the board, which have no section. */
-export const UNSORTED = 'unsorted';
-
 interface Props extends CardActions {
   sections: CanvasSection[];
   /** Hidden sections remain valid destinations for moving a link. */
   allSections: CanvasSection[];
   /** Each section's tiles that pass the current filter, in order. */
   tilesBySection: Map<string, CanvasTile[]>;
-  /** Loose tiles that pass the current filter; shown as "Unsorted". */
-  looseTiles: CanvasTile[];
-  /** The open section's id, UNSORTED, or null on the list of sections. */
   openId: string | null;
   renamingId: string | null;
   /** The filter pills, drawn above the list of sections. */
@@ -152,7 +146,7 @@ function PhoneCard({ tile, onOpen, onMenu }: { tile: CanvasTile; onOpen: () => v
  * Box positions on the board are a desktop idea, so here they are ignored; the links and sections are the same.
  */
 export default function PhoneCanvas(props: Props) {
-  const { sections, tilesBySection, looseTiles, openId, renamingId, onOpenChange } = props;
+  const { sections, tilesBySection, openId, renamingId, onOpenChange } = props;
   // Keep drawing the last section while it slides away, after openId goes back to null.
   const [shown, setShown] = useState(openId);
   const [menuFor, setMenuFor] = useState<CanvasTile | null>(null);
@@ -174,8 +168,8 @@ export default function PhoneCanvas(props: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [menuFor, openId, onOpenChange]);
 
-  const section = shown && shown !== UNSORTED ? sections.find(s => s.id === shown) : undefined;
-  const list = shown === UNSORTED ? looseTiles : section ? (tilesBySection.get(section.id) ?? []) : [];
+  const section = shown ? sections.find(s => s.id === shown) : undefined;
+  const list = section ? (tilesBySection.get(section.id) ?? []) : [];
   const moveTargets = props.allSections.filter(s => s.id !== menuFor?.sectionId);
 
   const act = (run: () => void) => {
@@ -197,7 +191,6 @@ export default function PhoneCanvas(props: Props) {
           {sections.map(s => (
             <SectionRow key={s.id} name={s.name} tiles={tilesBySection.get(s.id) ?? []} muted={false} onOpen={() => onOpenChange(s.id)} />
           ))}
-          {looseTiles.length > 0 && <SectionRow name="Unsorted" tiles={looseTiles} muted onOpen={() => onOpenChange(UNSORTED)} />}
           <li>
             <button
               type="button"
@@ -240,7 +233,7 @@ export default function PhoneCanvas(props: Props) {
               className="min-w-0 flex-1 rounded-lg border border-indigo-300 bg-page px-2 py-1 text-base font-semibold tracking-tight text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-100"
             />
           ) : (
-            <h2 className="min-w-0 truncate text-base font-semibold tracking-tight text-slate-900">{section?.name ?? 'Unsorted'}</h2>
+            <h2 className="min-w-0 truncate text-base font-semibold tracking-tight text-slate-900">{section?.name}</h2>
           )}
           <span className="rounded-full bg-slate-100 px-1.5 py-px font-mono text-[11px] font-medium text-slate-500">{list.length}</span>
           {section && (

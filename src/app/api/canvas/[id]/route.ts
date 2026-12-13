@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { deleteTile, saveTile } from '@/lib/canvas';
+import { deleteTile, saveBoardTile } from '@/lib/canvas';
 import { LimitError } from '@/lib/limits';
 import { getCookieUserId } from '@/lib/requestUser';
 import { canvasTileSchema } from '@/types/canvas';
@@ -25,9 +25,11 @@ export async function PUT(request: Request, { params }: Context) {
       return NextResponse.json({ error: 'Invalid tile' }, { status: 400 });
     }
 
-    await saveTile(userId, tile.data);
+    const saved = await saveBoardTile(userId, tile.data);
 
-    return NextResponse.json({ tile: tile.data });
+    if (!saved) return NextResponse.json({ error: 'That section no longer exists.' }, { status: 409 });
+
+    return NextResponse.json({ tile: saved });
   } catch (error) {
     if (error instanceof LimitError) {
       return NextResponse.json({ error: error.message }, { status: 409 });

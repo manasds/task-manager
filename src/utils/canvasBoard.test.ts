@@ -12,9 +12,7 @@ import {
   colsForWidth,
   defaultBoardCamera,
   fitCamera,
-  freeSpot,
   isOnScreen,
-  overlaps,
   sectionSpot,
   slotIndexAt,
   slotPosition,
@@ -72,15 +70,6 @@ test('isOnScreen', () => {
   const view = { width: 800, height: 600 };
   assert.ok(isOnScreen({ x: 0, y: 0, w: 10, h: 10 }, { x: 0, y: 0, z: 1 }, view));
   assert.ok(!isOnScreen({ x: 0, y: 0, w: 10, h: 10 }, { x: 900, y: 0, z: 1 }, view));
-});
-
-test('freeSpot moves a card off anything it would cover', () => {
-  const blocks = [{ x: 0, y: 0, w: CARD_W, h: CARD_H }];
-  const spot = freeSpot({ x: 20, y: 20 }, blocks);
-
-  assert.ok(!overlaps({ ...spot, w: CARD_W, h: CARD_H }, blocks[0]));
-  assert.ok(Math.hypot(spot.x - 20, spot.y - 20) < 400);
-  assert.deepEqual(freeSpot({ x: 1000, y: 1000 }, blocks), { x: 1000, y: 1000 });
 });
 
 test('boundsOf', () => {

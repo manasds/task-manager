@@ -16,13 +16,13 @@ import {
 import { signInWithGoogle } from '@/auth/client';
 import { canvasKindSchema, type CanvasKind, type CanvasSection, type CanvasTile } from '@/types/canvas';
 import { detectKind, getDomain, getYouTubeId, positionBetween } from '@/utils/canvas';
-import { boundsOf, boxRect, CARD_H, CARD_W, freeSpot, sectionSpot, type Point, type Rect } from '@/utils/canvasBoard';
+import { boundsOf, boxRect, sectionSpot, type Point, type Rect } from '@/utils/canvasBoard';
 import CanvasSkeleton from './CanvasSkeleton';
 import CanvasBoard, { type BoardHandle, type TileDrop } from './CanvasBoard';
 import { SignInButton } from '../SignInButton';
 import { canvasSamples } from './samples';
 import { KIND_META, LinkCard } from './LinkCard';
-import PhoneCanvas, { UNSORTED } from './PhoneCanvas';
+import PhoneCanvas from './PhoneCanvas';
 import SectionPage from './SectionPage';
 
 type Filter = 'all' | 'watching' | 'reading' | 'done';
@@ -99,53 +99,6 @@ function sectionCounts(tiles: CanvasTile[]): Map<string, number> {
   return counts;
 }
 
-/** Everything a loose card must keep clear of: every box at its full size, and the other loose cards. */
-function blockers(tiles: CanvasTile[], sections: CanvasSection[], except: string): Rect[] {
-  const counts = sectionCounts(tiles);
-  const rects = sections.map(s => boxRect(s, counts.get(s.id) ?? 0));
-
-  for (const t of tiles) {
-    if (t.id !== except && !t.sectionId && t.x !== null && t.y !== null) rects.push({ x: t.x, y: t.y, w: CARD_W, h: CARD_H });
-  }
-
-  return rects;
-}
-
-/** Push loose cards that a box now covers to the nearest free spot. Returns the new list and the cards that moved. */
-interface Settled {
-  tiles: CanvasTile[];
-  moved: CanvasTile[];
-}
-
-function settleLoose(tiles: CanvasTile[], sections: CanvasSection[]): Settled {
-  const counts = sectionCounts(tiles);
-  const sectionRects = sections.map(s => boxRect(s, counts.get(s.id) ?? 0));
-  let next: CanvasTile[] | null = null;
-  const moved: CanvasTile[] = [];
-
-  for (let i = 0; i < tiles.length; i++) {
-    const t = (next ?? tiles)[i];
-
-    if (t.sectionId || t.x === null || t.y === null) continue;
-    const current = next ?? tiles;
-    const rects = [...sectionRects];
-
-    for (const o of current) {
-      if (o.id !== t.id && !o.sectionId && o.x !== null && o.y !== null) rects.push({ x: o.x, y: o.y, w: CARD_W, h: CARD_H });
-    }
-
-    const spot = freeSpot({ x: t.x, y: t.y }, rects);
-
-    if (spot.x === t.x && spot.y === t.y) continue;
-    const updated = { ...t, x: spot.x, y: spot.y };
-    moved.push(updated);
-    next ??= [...tiles];
-    next[i] = updated;
-  }
-
-  return { tiles: next ?? tiles, moved };
-}
-
 /** Put a section back where it was in the list, so its tab returns to the same spot. */
 function restoreAt(sections: CanvasSection[], section: CanvasSection, index: number): CanvasSection[] {
   const next = [...sections];
@@ -195,7 +148,7 @@ export default function CanvasView() {
   const [kind, setKind] = useState<CanvasKind>('other');
   const [addTo, setAddTo] = useState('');
   const isPhone = useIsPhone();
-  /** The section open in the phone view: a section id, UNSORTED, or null for the list. */
+  /** The section open in the phone view: a section id or null for the list. */
   const [phoneOpen, setPhoneOpen] = useState<string | null>(null);
 
   const boardRef = useRef<BoardHandle>(null);
@@ -317,11 +270,12 @@ export default function CanvasView() {
     if (load !== 'ready' || placedRef.current) return;
     placedRef.current = true;
     const ids = new Set(sections.map(s => s.id));
-    const unplaced = tiles.filter(t => (t.sectionId ? !ids.has(t.sectionId) : t.x === null || t.y === null));
+    const unplaced = tiles.filter(t => !t.sectionId || !ids.has(t.sectionId));
 
     if (unplaced.length === 0) return;
     const home: CanvasSection = sections[0] ?? { id: newId(), name: 'Links', x: 0, y: 0, cols: 3, createdAt: new Date().toISOString() };
-    const moving = new Map(unplaced.map(t => [t.id, { ...t, sectionId: home.id, x: null, y: null }]));
+    const last = tiles.reduce((max, t) => t.sectionId === home.id ? Math.max(max, t.position) : max, 0);
+    const moving = new Map(unplaced.map((t, i) => [t.id, { ...t, sectionId: home.id, position: last + i + 1, x: null, y: null }]));
     const nextSections = sections[0] ? sections : [home];
     // A one-off repair of what the server sent, made once after the first load.
     // eslint-disable-next-line react/set-state-in-effect
@@ -365,8 +319,6 @@ export default function CanvasView() {
 
   const visible = useMemo(() => tiles.filter(t => matches(t, filter)), [tiles, filter]);
   const tilesBySection = useMemo(() => groupBySection(visible), [visible]);
-  const looseTiles = useMemo(() => visible.filter(t => !t.sectionId && t.x !== null && t.y !== null), [visible]);
-
   const filtering = filter !== 'all';
 
   const visibleSections = useMemo(
@@ -377,7 +329,7 @@ export default function CanvasView() {
   // A filter can remove the open section, including when its last match is marked done.
   if (filtering && page && !tilesBySection.has(page.id)) setPage(null);
 
-  if (filtering && phoneOpen && (phoneOpen === UNSORTED ? !looseTiles.length : !tilesBySection.has(phoneOpen))) {
+  if (filtering && phoneOpen && !tilesBySection.has(phoneOpen)) {
     setPhoneOpen(null);
   }
 
@@ -442,28 +394,11 @@ export default function CanvasView() {
   const moveTile = (id: string, drop: TileDrop) => {
     const tile = tiles.find(t => t.id === id);
 
-    if (!tile) return;
-    let next: CanvasTile;
-
-    if (drop.kind === 'section') {
-      const shown = (tilesBySection.get(drop.sectionId) ?? []).filter(t => t.id !== id);
-      const position = positionBetween(shown[drop.index - 1]?.position, shown[drop.index]?.position);
-      next = { ...tile, sectionId: drop.sectionId, x: null, y: null, position };
-    } else {
-      const spot = freeSpot(drop.point, blockers(tiles, sections, id));
-      next = { ...tile, sectionId: null, x: spot.x, y: spot.y };
-    }
-
-    const settled = settleLoose(
-      tiles.map(t => (t.id === id ? next : t)),
-      sections
-    );
-
-    commit(settled.tiles, sections, async () => {
-      await saveCanvasTile(next);
-
-      for (const t of settled.moved) await saveCanvasTile(t);
-    });
+    if (!tile || !sections.some(s => s.id === drop.sectionId)) return;
+    const shown = (tilesBySection.get(drop.sectionId) ?? []).filter(t => t.id !== id);
+    const position = positionBetween(shown[drop.index - 1]?.position, shown[drop.index]?.position);
+    const next = { ...tile, sectionId: drop.sectionId, x: null, y: null, position };
+    commit(tiles.map(t => (t.id === id ? next : t)), sections, () => saveCanvasTile(next));
   };
 
   const changeSection = (id: string, change: Partial<Pick<CanvasSection, 'x' | 'y' | 'cols' | 'name'>>) => {
@@ -479,12 +414,7 @@ export default function CanvasView() {
     }
 
     const nextSections = sections.map(s => (s.id === id ? next : s));
-    const settled = settleLoose(tiles, nextSections);
-    commit(settled.tiles, nextSections, async () => {
-      await saveCanvasSection(next);
-
-      for (const t of settled.moved) await saveCanvasTile(t);
-    });
+    commit(tiles, nextSections, () => saveCanvasSection(next));
   };
 
   const rename = (id: string, name: string | null) => {
@@ -501,14 +431,9 @@ export default function CanvasView() {
     const spot = nextBoxSpot(tiles, sections);
     const section: CanvasSection = { id: newId(), name: 'Untitled', x: spot.x, y: spot.y, cols: 2, createdAt: new Date().toISOString() };
     const nextSections = [...sections, section];
-    const settled = settleLoose(tiles, nextSections);
 
     if (page) setPage(null);
-    commit(settled.tiles, nextSections, async () => {
-      await saveCanvasSection(section);
-
-      for (const t of settled.moved) await saveCanvasTile(t);
-    });
+    commit(tiles, nextSections, () => saveCanvasSection(section));
     setRenamingId(section.id);
 
     // On a phone, open the new section so its name can be typed straight away.
@@ -542,17 +467,16 @@ export default function CanvasView() {
   };
 
   const reorderInPage = (id: string, index: number) => {
-    if (page) moveTile(id, { kind: 'section', sectionId: page.id, index });
+    if (page) moveTile(id, { sectionId: page.id, index });
   };
 
   const moveToSection = (tile: CanvasTile, sectionId: string) => {
     const shown = (tilesBySection.get(sectionId) ?? []).filter(t => t.id !== tile.id);
-    moveTile(tile.id, { kind: 'section', sectionId, index: shown.length });
+    moveTile(tile.id, { sectionId, index: shown.length });
   };
 
   const openAdd = () => {
-    const phoneSection = phoneOpen && phoneOpen !== UNSORTED ? phoneOpen : null;
-    setAddTo((isPhone ? phoneSection : focusId) ?? sections[0]?.id ?? '');
+    setAddTo((isPhone ? phoneOpen : focusId) ?? sections[0]?.id ?? '');
     setAdding(true);
   };
 
@@ -605,13 +529,10 @@ export default function CanvasView() {
 
     if (!matches(tile, filter)) setFilter('all');
 
-    const settled = settleLoose([...tiles, tile], nextSections);
     const target = section;
-    commit(settled.tiles, nextSections, async () => {
+    commit([...tiles, tile], nextSections, async () => {
       if (newSection) await saveCanvasSection(target);
       await saveCanvasTile(tile);
-
-      for (const t of settled.moved) await saveCanvasTile(t);
     });
     resetAdd();
 
@@ -654,7 +575,7 @@ export default function CanvasView() {
   };
 
   const pageTiles = pageSection ? (tilesBySection.get(pageSection.id) ?? []) : [];
-  const phoneTiles = phoneOpen === UNSORTED ? looseTiles : phoneOpen ? (tilesBySection.get(phoneOpen) ?? []) : null;
+  const phoneTiles = phoneOpen ? (tilesBySection.get(phoneOpen) ?? []) : null;
   const count = isPhone ? (phoneTiles?.length ?? visible.length) : focusId ? pageTiles.length : visible.length;
 
   const inSection = load === 'ready' && (isPhone ? phoneOpen !== null : Boolean(page));
@@ -889,7 +810,6 @@ export default function CanvasView() {
             sections={visibleSections}
             allSections={sections}
             tilesBySection={tilesBySection}
-            looseTiles={looseTiles}
             openId={phoneOpen}
             renamingId={renamingId}
             filterBar={<>{filterPills}{noResults}</>}
@@ -913,7 +833,6 @@ export default function CanvasView() {
               filter={filter}
               sections={visibleSections}
               tilesBySection={tilesBySection}
-              looseTiles={looseTiles}
               focusId={focusId}
               renamingId={renamingId}
               onFocus={onFocus}
@@ -931,7 +850,7 @@ export default function CanvasView() {
 
             {noResults && <div className="absolute inset-x-0 top-1/2 -translate-y-1/2">{noResults}</div>}
 
-            {!filtering && sections.length === 0 && looseTiles.length === 0 && (
+            {!filtering && sections.length === 0 && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <p className="text-sm text-slate-500">Add a link, or a section to group links in.</p>
               </div>
