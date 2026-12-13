@@ -17,6 +17,7 @@ import { signInWithGoogle } from '@/auth/client';
 import { canvasKindSchema, type CanvasKind, type CanvasSection, type CanvasTile } from '@/types/canvas';
 import { detectKind, getDomain, getYouTubeId, positionBetween } from '@/utils/canvas';
 import { boundsOf, boxRect, CARD_H, CARD_W, freeSpot, sectionSpot, type Point, type Rect } from '@/utils/canvasBoard';
+import CanvasSkeleton from './CanvasSkeleton';
 import CanvasBoard, { type BoardHandle, type TileDrop } from './CanvasBoard';
 import { SignInButton } from '../SignInButton';
 import { canvasSamples } from './samples';
@@ -212,6 +213,8 @@ export default function CanvasView() {
 
   /** Replace what is on screen with the server's copy. False when that is not possible. */
   const reload = useCallback(async (): Promise<boolean> => {
+    setLoad(current => (current === 'failed' ? 'loading' : current));
+
     try {
       const saved = await fetchCanvas();
 
@@ -364,6 +367,20 @@ export default function CanvasView() {
   const tilesBySection = useMemo(() => groupBySection(visible), [visible]);
   const looseTiles = useMemo(() => visible.filter(t => !t.sectionId && t.x !== null && t.y !== null), [visible]);
 
+  const filtering = filter !== 'all';
+
+  const visibleSections = useMemo(
+    () => filtering ? sections.filter(section => tilesBySection.has(section.id)) : sections,
+    [filtering, sections, tilesBySection]
+  );
+
+  // A filter can remove the open section, including when its last match is marked done.
+  if (filtering && page && !tilesBySection.has(page.id)) setPage(null);
+
+  if (filtering && phoneOpen && (phoneOpen === UNSORTED ? !looseTiles.length : !tilesBySection.has(phoneOpen))) {
+    setPhoneOpen(null);
+  }
+
   const focusId = page && !page.closingTo ? page.id : null;
   const pageSection = page ? sections.find(s => s.id === page.id) : undefined;
 
@@ -480,6 +497,7 @@ export default function CanvasView() {
   };
 
   const addSection = () => {
+    setFilter('all');
     const spot = nextBoxSpot(tiles, sections);
     const section: CanvasSection = { id: newId(), name: 'Untitled', x: spot.x, y: spot.y, cols: 2, createdAt: new Date().toISOString() };
     const nextSections = [...sections, section];
@@ -585,6 +603,8 @@ export default function CanvasView() {
       image: null,
     };
 
+    if (!matches(tile, filter)) setFilter('all');
+
     const settled = settleLoose([...tiles, tile], nextSections);
     const target = section;
     commit(settled.tiles, nextSections, async () => {
@@ -635,11 +655,20 @@ export default function CanvasView() {
 
   const pageTiles = pageSection ? (tilesBySection.get(pageSection.id) ?? []) : [];
   const phoneTiles = phoneOpen === UNSORTED ? looseTiles : phoneOpen ? (tilesBySection.get(phoneOpen) ?? []) : null;
-  const count = isPhone ? (phoneTiles?.length ?? tiles.length) : focusId ? pageTiles.length : tiles.length;
+  const count = isPhone ? (phoneTiles?.length ?? visible.length) : focusId ? pageTiles.length : visible.length;
 
   const inSection = load === 'ready' && (isPhone ? phoneOpen !== null : Boolean(page));
   const returnToCanvas = () => (isPhone ? setPhoneOpen(null) : page ? closePage() : boardRef.current?.fit(true));
   const backClass = 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900';
+
+  const noResults = filtering && visible.length === 0 && (
+    <div role="status" className="flex flex-col items-center gap-2 py-8 text-sm text-slate-600">
+      No links match this filter.
+      <button type="button" onClick={() => setFilter('all')} className="btn-paper rounded-xl px-3 py-2 text-xs font-medium">
+        Show all links
+      </button>
+    </div>
+  );
 
   const filterPills = (
     <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter links">
@@ -693,6 +722,14 @@ export default function CanvasView() {
             <span className="ml-1 rounded-full bg-slate-100 px-1.5 py-px font-mono text-[11px] font-medium text-slate-500">{count}</span>
           )}
         </div>
+
+        {load === 'loading' && (
+          <div aria-hidden="true" className="flex flex-1 items-center justify-end gap-2 motion-safe:animate-pulse">
+            <div className="mx-auto hidden h-8 w-64 rounded-xl bg-tray sm:block" />
+            <div className="hidden h-8 w-20 rounded-xl bg-slate-100 sm:block" />
+            <div className="h-8 w-20 rounded-xl bg-slate-200" />
+          </div>
+        )}
 
         {load === 'signed-out' && (
           <div className="ml-auto">
@@ -808,7 +845,7 @@ export default function CanvasView() {
           </p>
         )}
 
-        {load === 'loading' && <p className="p-6 text-sm text-slate-500">Loading your canvas…</p>}
+        {load === 'loading' && <CanvasSkeleton />}
 
         {load === 'failed' && (
           <p className="p-6 text-sm text-slate-500">
@@ -849,12 +886,13 @@ export default function CanvasView() {
 
         {load === 'ready' && isPhone && (
           <PhoneCanvas
-            sections={sections}
+            sections={visibleSections}
+            allSections={sections}
             tilesBySection={tilesBySection}
             looseTiles={looseTiles}
             openId={phoneOpen}
             renamingId={renamingId}
-            filterBar={filterPills}
+            filterBar={<>{filterPills}{noResults}</>}
             onOpenChange={setPhoneOpen}
             onOpen={openTile}
             onMoveTo={moveToSection}
@@ -872,7 +910,8 @@ export default function CanvasView() {
           <>
             <CanvasBoard
               ref={boardRef}
-              sections={sections}
+              filter={filter}
+              sections={visibleSections}
               tilesBySection={tilesBySection}
               looseTiles={looseTiles}
               focusId={focusId}
@@ -890,7 +929,9 @@ export default function CanvasView() {
               onDelete={deleteTile}
             />
 
-            {sections.length === 0 && looseTiles.length === 0 && (
+            {noResults && <div className="absolute inset-x-0 top-1/2 -translate-y-1/2">{noResults}</div>}
+
+            {!filtering && sections.length === 0 && looseTiles.length === 0 && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <p className="text-sm text-slate-500">Add a link, or a section to group links in.</p>
               </div>

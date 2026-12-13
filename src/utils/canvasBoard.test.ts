@@ -10,6 +10,7 @@ import {
   boxWidth,
   clampCamera,
   colsForWidth,
+  defaultBoardCamera,
   fitCamera,
   freeSpot,
   isOnScreen,
@@ -92,4 +93,16 @@ test('a section clears nearby boxes without shifting an already clear drop', () 
   const others = [box, { ...box, x: 230 }];
   assert.deepEqual(sectionSpot({ ...box, x: 90 }, others), { x: 112, y: 0 });
   assert.deepEqual(sectionSpot({ ...box, x: 115 }, others), { x: 115, y: 0 });
+});
+
+test('default zoom is 60% on All and 67% on filtered boards regardless of result size', () => {
+  const view = { width: 1280, height: 720 };
+
+  for (const w of [CARD_W, boxWidth(2), 3200]) {
+    const rect = { x: 800, y: 450, w, h: 500 };
+    const filtered = defaultBoardCamera(rect, view, true);
+    assert.equal(defaultBoardCamera(rect, view, false).z, 0.6);
+    assert.equal(filtered.z, 0.67);
+    assert.ok(Math.abs(filtered.x + (rect.x + w / 2) * filtered.z - view.width / 2) < 1e-6);
+  }
 });

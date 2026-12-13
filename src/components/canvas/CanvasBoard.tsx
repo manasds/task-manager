@@ -13,6 +13,7 @@ import {
   clampCamera,
   colsForWidth,
   contains,
+  defaultBoardCamera,
   fitCamera,
   isOnScreen,
   slotIndexAt,
@@ -35,6 +36,7 @@ export interface BoardHandle {
 
 interface Props extends CardActions {
   sections: CanvasSection[];
+  filter: string;
   /** Each section's tiles that pass the current filter, in display order. */
   tilesBySection: Map<string, CanvasTile[]>;
   /** Tiles placed loose on the canvas that pass the current filter. */
@@ -135,10 +137,9 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
-  const zoomLabelRef = useRef<HTMLSpanElement>(null);
+  const zoomLabelRef = useRef<HTMLButtonElement>(null);
   const camRef = useRef<Camera>({ x: 0, y: 0, z: 1 });
-  /** True while the camera shows the framed board; panning or zooming by hand clears it. */
-  const fittedRef = useRef(true);
+  const framing = useRef<'default' | 'fit' | 'manual'>('default');
   const animRef = useRef(0);
   const gestureRef = useRef<Gesture | null>(null);
   /** The pointer that started the current gesture; other fingers are ignored until it ends. */
@@ -200,14 +201,17 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
 
   const viewSize = () => ({ width: viewportRef.current?.clientWidth ?? 0, height: viewportRef.current?.clientHeight ?? 0 });
 
-  const fitTarget = useCallback((): Camera | null => {
+  const fitTarget = useCallback((useDefault = false): Camera | null => {
     const { content } = layoutRef.current;
     const view = viewSize();
 
     if (!content || view.width < 50) return null;
 
-    return fitCamera(content, { width: view.width, height: view.height - BAR_SPACE }, FIT_PAD, 1);
-  }, []);
+    const area = { width: view.width, height: view.height - BAR_SPACE };
+    const filtering = props.filter !== 'all';
+
+    return useDefault ? defaultBoardCamera(content, area, filtering) : fitCamera(content, area, FIT_PAD, filtering ? 0.67 : 0.6);
+  }, [props.filter]);
 
   /** Draw the camera: clamp it to the content, move the board, and decide whether to offer the way back. */
   const applyCam = useCallback(() => {
@@ -259,9 +263,9 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
   );
 
   const fit = useCallback(
-    (animate: boolean) => {
-      const target = fitTarget();
-      fittedRef.current = true;
+    (animate: boolean, mode: 'default' | 'fit' = 'fit') => {
+      const target = fitTarget(mode === 'default');
+      framing.current = mode;
 
       if (!target) return;
 
@@ -278,7 +282,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
   const zoomBy = useCallback(
     (factor: number, at: Point) => {
       cancelAnimationFrame(animRef.current);
-      fittedRef.current = false;
+      framing.current = 'manual';
       const minZoom = Math.min(1, fitTarget()?.z ?? 1) * 0.75;
       camRef.current = zoomCamera(camRef.current, factor, at, minZoom, MAX_ZOOM);
       applyCam();
@@ -306,12 +310,12 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
   // Re-clamp and re-check after every change to what is drawn.
   useLayoutEffect(() => {
     applyCam();
-  }, [layout, applyCam]);
+  }, [layout, applyCam, focusId]);
 
-  // Frame the board the first time there is something on it.
+  // Reset zoom when changing filters, including between two filtered views.
   const hasContent = layout.content !== null;
   useLayoutEffect(() => {
-    if (hasContent && fittedRef.current) fit(false);
+    if (hasContent) fit(false, 'default');
   }, [hasContent, fit]);
 
   // Keep a framed board framed when the window changes size; otherwise just keep it in bounds.
@@ -319,7 +323,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
     const vp = viewportRef.current;
 
     if (!vp) return;
-    const observer = new ResizeObserver(() => (fittedRef.current ? fit(false) : applyCam()));
+    const observer = new ResizeObserver(() => (framing.current === 'manual' ? applyCam() : fit(false, framing.current)));
     observer.observe(vp);
 
     return () => observer.disconnect();
@@ -344,7 +348,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
         return;
       }
 
-      fittedRef.current = false;
+      framing.current = 'manual';
       camRef.current = { ...camRef.current, x: camRef.current.x - e.deltaX, y: camRef.current.y - e.deltaY };
       applyCam();
     };
@@ -410,7 +414,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
 
     switch (g.type) {
       case 'pan':
-        fittedRef.current = false;
+        framing.current = 'manual';
         viewportRef.current?.classList.add('cursor-grabbing');
         camRef.current = { ...camRef.current, x: g.cx + dx, y: g.cy + dy };
         applyCam();
@@ -627,26 +631,20 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
         </button>
       )}
 
-      {/* Above the section page too, so its tabs switch sections from there. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-40 flex justify-center px-4">
-        <div className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white/95 p-1 pop-shadow backdrop-blur">
-          {[{ id: null, name: 'Whole board' }, ...sections].map(s => {
-            const active = (focusId ?? null) === s.id;
-
-            return (
-              <button
-                key={s.id ?? 'all'}
-                type="button"
-                onClick={() => (s.id === null && !focusId ? fit(true) : onFocus(s.id))}
-                aria-pressed={active}
-                className={`whitespace-nowrap rounded-[10px] px-2.5 py-1 text-xs ${
-                  active ? 'bg-slate-100 font-semibold text-slate-900' : 'font-medium text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                {s.name}
-              </button>
-            );
-          })}
+      {/* Keep section navigation available above an open section page. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-40 flex justify-center px-4" hidden={!hasContent}>
+        <div className="pointer-events-auto flex max-w-full items-center gap-1 rounded-2xl border border-slate-200 bg-white/95 p-1 pop-shadow backdrop-blur">
+          <select
+            aria-label="View canvas section"
+            value={focusId ?? ''}
+            onChange={e => onFocus(e.target.value || null)}
+            className="h-8 w-40 min-w-0 truncate rounded-[10px] border-0 bg-slate-100 pl-3 text-xs font-semibold text-slate-900 hover:bg-slate-200 focus-visible:ring-2 focus-visible:ring-indigo-400"
+          >
+            <option value="">Whole board</option>
+            {sections.map(section => (
+              <option key={section.id} value={section.id}>{section.name}</option>
+            ))}
+          </select>
           {!focusId && (
             <>
               <span className="mx-1 h-5 w-px shrink-0 bg-slate-200" />
@@ -658,7 +656,14 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
-              <span ref={zoomLabelRef} className="w-10 shrink-0 text-center font-mono text-[11px] tabular-nums text-slate-500" />
+              <button
+                ref={zoomLabelRef}
+                type="button"
+                onClick={() => fit(true)}
+                aria-label="Fit whole board"
+                title="Fit whole board"
+                className="h-8 w-11 shrink-0 rounded-lg text-center font-mono text-[11px] tabular-nums text-slate-600 hover:bg-slate-100"
+              />
               <button
                 type="button"
                 onClick={() => zoomAtCentre(1.2)}

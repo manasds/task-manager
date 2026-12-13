@@ -104,7 +104,16 @@ export function boundsOf(rects: Rect[]): Rect | null {
 export function fitCamera(rect: Rect, view: Viewport, pad: number, maxZoom: number): Camera {
   const z = Math.min(maxZoom, Math.max(0.1, Math.min((view.width - 2 * pad) / rect.w, (view.height - 2 * pad) / rect.h)));
 
+  return centeredCamera(rect, view, z);
+}
+
+function centeredCamera(rect: Rect, view: Viewport, z: number): Camera {
   return { z, x: (view.width - rect.w * z) / 2 - rect.x * z, y: (view.height - rect.h * z) / 2 - rect.y * z };
+}
+
+/** The initial scale depends on the filter, independently of how many sections match. */
+export function defaultBoardCamera(content: Rect, view: Viewport, filtering: boolean): Camera {
+  return centeredCamera(content, view, filtering ? 0.67 : 0.6);
 }
 
 /** Find the closest clear position using the edges of neighbouring sections. */

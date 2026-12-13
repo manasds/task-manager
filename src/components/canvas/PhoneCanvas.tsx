@@ -22,6 +22,8 @@ export const UNSORTED = 'unsorted';
 
 interface Props extends CardActions {
   sections: CanvasSection[];
+  /** Hidden sections remain valid destinations for moving a link. */
+  allSections: CanvasSection[];
   /** Each section's tiles that pass the current filter, in order. */
   tilesBySection: Map<string, CanvasTile[]>;
   /** Loose tiles that pass the current filter; shown as "Unsorted". */
@@ -174,7 +176,7 @@ export default function PhoneCanvas(props: Props) {
 
   const section = shown && shown !== UNSORTED ? sections.find(s => s.id === shown) : undefined;
   const list = shown === UNSORTED ? looseTiles : section ? (tilesBySection.get(section.id) ?? []) : [];
-  const moveTargets = sections.filter(s => s.id !== menuFor?.sectionId);
+  const moveTargets = props.allSections.filter(s => s.id !== menuFor?.sectionId);
 
   const act = (run: () => void) => {
     setMenuFor(null);
