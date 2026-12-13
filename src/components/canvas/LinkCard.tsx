@@ -26,7 +26,7 @@ export const KIND_META: Record<CanvasKind, { label: string; icon: LucideIcon; co
 };
 
 /** The page's own preview, then a YouTube thumbnail, else nothing (the card shows its kind instead). */
-export function coverImage(tile: CanvasTile): string | null {
+export function coverImage(tile: Pick<CanvasTile, 'kind' | 'url' | 'image'>): string | null {
   if (tile.image) return tile.image;
   const ytId = tile.kind === 'youtube' ? getYouTubeId(tile.url) : null;
 
@@ -39,16 +39,19 @@ export interface CardActions {
   onDelete: (tile: CanvasTile) => void;
 }
 
-interface Props extends CardActions {
-  tile: CanvasTile;
+type Props = {
   /** Board cards are fixed-size; page cards are larger and fill their grid column. */
   size: 'board' | 'page';
-}
+} & (
+  | ({ readOnly?: false; tile: CanvasTile } & CardActions)
+  | { readOnly: true; tile: Pick<CanvasTile, 'kind' | 'title' | 'url' | 'image' | 'note' | 'status'> }
+);
 
 /** Buttons on a card act on their own; a press on one must not start a drag of the card. */
 const keepPointer = (e: React.PointerEvent) => e.stopPropagation();
 
-function LinkCardBody({ tile, size, onToggleDone, onEdit, onDelete }: Props) {
+function LinkCardBody(props: Props) {
+  const { tile, size } = props;
   const done = tile.status === 'done';
   const meta = KIND_META[tile.kind];
   const Icon = meta.icon;
@@ -83,38 +86,40 @@ function LinkCardBody({ tile, size, onToggleDone, onEdit, onDelete }: Props) {
         </span>
       )}
 
-      <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-        <button
-          type="button"
-          onPointerDown={keepPointer}
-          onClick={() => onToggleDone(tile)}
-          aria-label={done ? 'Reopen' : 'Mark done'}
-          title={done ? 'Reopen' : 'Mark done'}
-          className={`${btn} hover:text-emerald-600`}
-        >
-          {done ? <RotateCcw className={icon} /> : <Check className={icon} />}
-        </button>
-        <button
-          type="button"
-          onPointerDown={keepPointer}
-          onClick={() => onEdit(tile)}
-          aria-label="Edit"
-          title="Edit"
-          className={`${btn} hover:text-indigo-600`}
-        >
-          <Pencil className={icon} />
-        </button>
-        <button
-          type="button"
-          onPointerDown={keepPointer}
-          onClick={() => onDelete(tile)}
-          aria-label="Delete"
-          title="Delete"
-          className={`${btn} hover:text-red-600`}
-        >
-          <Trash2 className={icon} />
-        </button>
-      </div>
+      {!props.readOnly && (
+        <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+          <button
+            type="button"
+            onPointerDown={keepPointer}
+            onClick={() => props.onToggleDone(props.tile)}
+            aria-label={done ? 'Reopen' : 'Mark done'}
+            title={done ? 'Reopen' : 'Mark done'}
+            className={`${btn} hover:text-emerald-600`}
+          >
+            {done ? <RotateCcw className={icon} /> : <Check className={icon} />}
+          </button>
+          <button
+            type="button"
+            onPointerDown={keepPointer}
+            onClick={() => props.onEdit(props.tile)}
+            aria-label="Edit"
+            title="Edit"
+            className={`${btn} hover:text-indigo-600`}
+          >
+            <Pencil className={icon} />
+          </button>
+          <button
+            type="button"
+            onPointerDown={keepPointer}
+            onClick={() => props.onDelete(props.tile)}
+            aria-label="Delete"
+            title="Delete"
+            className={`${btn} hover:text-red-600`}
+          >
+            <Trash2 className={icon} />
+          </button>
+        </div>
+      )}
 
       <div className={`flex min-h-0 flex-1 flex-col ${page ? 'gap-2 p-4' : 'px-3 pb-3 pt-2.5'}`}>
         <p

@@ -467,7 +467,7 @@ export default function App({ initialUser, sessionError }: { initialUser: CloudU
         user={persistence.user}
         syncPhase={persistence.phase}
         lastError={persistence.lastError}
-        onGoogleSignIn={persistence.signIn}
+        onGoogleSignIn={handleGuestSignIn}
         onFlush={() => {
           void persistence.retrySync();
         }}

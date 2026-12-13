@@ -1,3 +1,4 @@
+import { SignInButton } from './SignInButton';
 import React from 'react';
 import Link from 'next/link';
 import { Plus, Download, Upload, MoreHorizontal, LayoutGrid, Smartphone, Sun, Moon, Monitor } from 'lucide-react';
@@ -236,7 +237,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     // z-40: above the calendar's sticky hour header (z-30), so the menu is never covered. Dialogs and toasts are z-50.
     <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-13 md:h-15 flex items-center gap-6">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-13 md:h-15 flex items-center gap-3 lg:gap-6">
         <div className="group flex items-center gap-2.5 shrink-0">
           {/* The lime tile is fixed art, so its glyph stays dark in both themes. */}
           <div className="size-8 md:size-8.5 rounded-[10px] bg-lime-200 flex items-center justify-center text-[#18181b] -rotate-[4deg] shadow-[inset_0_1px_0_rgb(255_255_255/0.8),0_1px_2px_rgb(0_0_0/0.18)] transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110">
@@ -256,7 +257,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={() => handleTabClick(id)}
               aria-current={activeTab === id ? 'page' : undefined}
-              className={`rounded-[10px] px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${
+              className={`rounded-[10px] px-2 lg:px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${
                 activeTab === id ? 'bg-slate-100 text-slate-900' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
@@ -275,15 +276,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {dot.label}
             </span>
           ) : (
-            <button
-              type="button"
-              onClick={() => {
-                void onGoogleSignIn().catch(() => {});
-              }}
-              className="h-9 px-3 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
-            >
-              Sign in
-            </button>
+            <SignInButton onSignIn={onGoogleSignIn} />
           )}
 
           <UtilityMenu

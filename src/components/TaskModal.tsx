@@ -270,7 +270,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       }}
     >
       <div
-        className="bg-white rounded-t-3xl sm:rounded-3xl max-w-xl w-full max-h-[92vh] sm:max-h-[85vh] flex flex-col pop-shadow border border-slate-200 overflow-hidden animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-200"
+        className="bg-panel rounded-t-3xl sm:rounded-3xl max-w-xl w-full max-h-[92vh] sm:max-h-[85vh] flex flex-col pop-shadow border border-slate-200 overflow-hidden animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-200"
         role="dialog"
         aria-modal="true"
         aria-labelledby="task-modal-title"
@@ -795,7 +795,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               </div>
             )}
           </div>
-          <div className="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3 border-t border-slate-100 bg-white">
+          <div className="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3 border-t border-slate-100 bg-panel">
             <button
               type="button"
               onClick={dismiss}

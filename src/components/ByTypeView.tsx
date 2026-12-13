@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { Activity, PRIORITY_CONFIG } from "../types/activity";
 import type { CanvasTile } from "../types/canvas";
+import { canvasSamples } from "./canvas/samples";
 import { fetchCanvas } from "../api/client";
 import { getDomain, getYouTubeId, youtubeThumbnail } from "../utils/canvas";
 import { getTodayDateString } from "../utils/dates";
@@ -102,13 +103,15 @@ export const ByTypeView: React.FC<ByTypeViewProps> = ({
 
   const parked = activities.filter((a) => a.status === "parked");
 
-  const tiles =
+  const savedTiles =
     links.phase === "ready"
       ? [
           ...links.tiles.filter((t) => t.status !== "done"),
           ...links.tiles.filter((t) => t.status === "done"),
         ]
       : [];
+
+  const tiles = signedIn ? savedTiles : canvasSamples;
 
   const taskCard = (a: Activity) => {
     const done = a.status === "completed";
@@ -179,16 +182,14 @@ export const ByTypeView: React.FC<ByTypeViewProps> = ({
     </Column>
   );
 
-  const linksCount = links.phase === "ready" ? tiles.length : 0;
-
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 items-stretch gap-3 sm:gap-4">
         {taskColumn("To Build", ofType("build"), "var(--cat-build)")}
         {taskColumn("Learning", ofType("learn"), "var(--cat-learn)")}
         <Column
-          title="Open"
-          count={linksCount}
+          title={signedIn ? "Open" : "Sample links"}
+          count={tiles.length}
           dotColor="#60a5fa"
           action={
             <Link
@@ -199,11 +200,9 @@ export const ByTypeView: React.FC<ByTypeViewProps> = ({
             </Link>
           }
         >
-          {!signedIn ? (
-            <div className={mutedText}>Sign in to see your Canvas links.</div>
-          ) : links.phase === "loading" ? (
+          {signedIn && links.phase === "loading" ? (
             <div className={mutedText}>Loading…</div>
-          ) : links.phase === "error" ? (
+          ) : signedIn && links.phase === "error" ? (
             <div className={mutedText}>Could not load links.</div>
           ) : tiles.length === 0 ? (
             <div className={mutedText}>Nothing here</div>
@@ -236,7 +235,7 @@ export const ByTypeView: React.FC<ByTypeViewProps> = ({
                     {getDomain(t.url)}
                   </p>
                   <div className="task-card-footer flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500 font-mono tabular-nums">
-                    <span>{formatDay(new Date(t.createdAt))}</span>
+                    <span>{t.createdAt ? formatDay(new Date(t.createdAt)) : t.kind === "youtube" ? "YouTube" : t.kind}</span>
                   </div>
                 </a>
               );

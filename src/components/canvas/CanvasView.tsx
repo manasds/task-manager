@@ -18,7 +18,9 @@ import { canvasKindSchema, type CanvasKind, type CanvasSection, type CanvasTile 
 import { detectKind, getDomain, getYouTubeId, positionBetween } from '@/utils/canvas';
 import { boundsOf, boxRect, CARD_H, CARD_W, freeSpot, sectionSpot, type Point, type Rect } from '@/utils/canvasBoard';
 import CanvasBoard, { type BoardHandle, type TileDrop } from './CanvasBoard';
-import { KIND_META } from './LinkCard';
+import { SignInButton } from '../SignInButton';
+import { canvasSamples } from './samples';
+import { KIND_META, LinkCard } from './LinkCard';
 import PhoneCanvas, { UNSORTED } from './PhoneCanvas';
 import SectionPage from './SectionPage';
 
@@ -628,14 +630,14 @@ export default function CanvasView() {
   };
 
   const signIn = () => {
-    signInWithGoogle().catch(err => setError(err instanceof Error ? err.message : 'Could not start sign-in.'));
+    return signInWithGoogle('/canvas').catch(err => setError(err instanceof Error ? err.message : 'Could not start sign-in.'));
   };
 
   const pageTiles = pageSection ? (tilesBySection.get(pageSection.id) ?? []) : [];
   const phoneTiles = phoneOpen === UNSORTED ? looseTiles : phoneOpen ? (tilesBySection.get(phoneOpen) ?? []) : null;
   const count = isPhone ? (phoneTiles?.length ?? tiles.length) : focusId ? pageTiles.length : tiles.length;
 
-  const inSection = isPhone ? phoneOpen !== null : Boolean(page);
+  const inSection = load === 'ready' && (isPhone ? phoneOpen !== null : Boolean(page));
   const returnToCanvas = () => (isPhone ? setPhoneOpen(null) : page ? closePage() : boardRef.current?.fit(true));
   const backClass = 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900';
 
@@ -670,14 +672,18 @@ export default function CanvasView() {
           </Link>
         )}
         <div className="flex min-w-0 items-center gap-1.5 text-sm">
-          <button
-            type="button"
-            onClick={returnToCanvas}
-            className="font-semibold tracking-tight text-slate-900 hover:text-indigo-600"
-          >
-            Canvas
-          </button>
-          {focusId && pageSection && (
+          {load === 'ready' ? (
+            <button
+              type="button"
+              onClick={returnToCanvas}
+              className="font-semibold tracking-tight text-slate-900 hover:text-indigo-600"
+            >
+              Canvas
+            </button>
+          ) : (
+            <span className="font-semibold tracking-tight text-slate-900">Canvas</span>
+          )}
+          {load === 'ready' && focusId && pageSection && (
             <>
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
               <span className="truncate font-semibold text-slate-900">{pageSection.name}</span>
@@ -688,21 +694,29 @@ export default function CanvasView() {
           )}
         </div>
 
-        <div className="mx-auto hidden items-center rounded-xl bg-tray p-0.5 sm:flex" role="group" aria-label="Filter links">
-          {FILTERS.map(f => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setFilter(f.id)}
-              aria-pressed={filter === f.id}
-              className={`rounded-[9px] px-3 py-1 text-xs ${
-                filter === f.id ? 'bg-white font-semibold text-slate-900 shadow-xs' : 'font-medium text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        {load === 'signed-out' && (
+          <div className="ml-auto">
+            <SignInButton onSignIn={signIn} />
+          </div>
+        )}
+
+        {load === 'ready' && (
+          <div className="mx-auto hidden items-center rounded-xl bg-tray p-0.5 sm:flex" role="group" aria-label="Filter links">
+            {FILTERS.map(f => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilter(f.id)}
+                aria-pressed={filter === f.id}
+                className={`rounded-[9px] px-3 py-1 text-xs ${
+                  filter === f.id ? 'bg-white font-semibold text-slate-900 shadow-xs' : 'font-medium text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {load === 'ready' && (
           <div className="relative ml-auto flex items-center gap-2 sm:ml-0">
@@ -806,16 +820,29 @@ export default function CanvasView() {
         )}
 
         {load === 'signed-out' && (
-          <div className="absolute inset-0 flex items-center justify-center p-6">
-            <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-3xl border border-slate-200 bg-white p-5 text-center pop-shadow">
-              <p className="text-sm text-slate-600">Sign in to save links to your canvas.</p>
-              <button
-                type="button"
-                onClick={signIn}
-                className="btn-ink rounded-xl px-3 py-1.5 text-xs font-medium"
-              >
-                Continue with Google
-              </button>
+          <div
+            className="absolute inset-0 overflow-y-auto"
+            style={{ backgroundImage: 'radial-gradient(rgb(148 163 184 / 0.4) 1px, transparent 1px)', backgroundSize: '24px 24px' }}
+          >
+            <div className="mx-auto flex min-h-full max-w-4xl flex-col justify-center px-4 py-8 sm:px-8">
+              <section className="rounded-3xl border border-slate-200 bg-tray p-4 sm:p-5" aria-labelledby="sample-title">
+                <h1 id="sample-title" className="font-semibold tracking-tight text-slate-900">Sample links</h1>
+                <p className="mt-1 text-sm text-slate-600">Sign in to save and organize your own links.</p>
+                <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                  {canvasSamples.map(tile => (
+                    <a
+                      key={tile.url}
+                      href={tile.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white card-lift hover:border-slate-400 focus-visible:ring-2 focus-visible:ring-indigo-500"
+                    >
+                      <LinkCard tile={tile} size="page" readOnly />
+                      <span className="sr-only">Opens in a new tab</span>
+                    </a>
+                  ))}
+                </div>
+              </section>
             </div>
           </div>
         )}
@@ -888,7 +915,7 @@ export default function CanvasView() {
           </>
         )}
 
-        {toast && (
+        {load === 'ready' && toast && (
           <div className="pointer-events-none absolute inset-x-0 bottom-20 z-50 flex justify-center px-4">
             <div role="status" className="pointer-events-auto flex items-center gap-3 rounded-xl bg-slate-900 py-2 pl-4 pr-2 text-xs text-white shadow-lg">
               <span>{toast.text}</span>
@@ -907,7 +934,7 @@ export default function CanvasView() {
           </div>
         )}
 
-        {editing && (
+        {load === 'ready' && editing && (
           <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-900/20 p-4" onClick={() => setEditing(null)}>
             <form
               onSubmit={saveEdit}
