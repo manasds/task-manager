@@ -5,7 +5,9 @@ import {
   BOX_HEAD,
   CARD_H,
   CARD_W,
+  arrangeSections,
   boundsOf,
+  boxRect,
   boxHeight,
   boxWidth,
   clampCamera,
@@ -13,6 +15,8 @@ import {
   defaultBoardCamera,
   fitCamera,
   isOnScreen,
+  magneticPosition,
+  overlaps,
   sectionSpot,
   slotIndexAt,
   slotPosition,
@@ -94,4 +98,32 @@ test('default zoom is 60% on All and 67% on filtered boards regardless of result
     assert.equal(filtered.z, 0.67);
     assert.ok(Math.abs(filtered.x + (rect.x + w / 2) * filtered.z - view.width / 2) < 1e-6);
   }
+});
+
+test('auto-arrange packs mixed heights without mutating saved positions or column counts', () => {
+  const counts = new Map([['a', 1], ['b', 12], ['c', 4], ['d', 0], ['e', 6]]);
+  const source = Array.from(counts.keys(), id => ({ ...section, id }));
+  const before = structuredClone(source);
+  const arranged = arrangeSections(source, counts);
+  const rects = arranged.map(s => boxRect(s, counts.get(s.id) ?? 0));
+
+  assert.deepEqual(source, before);
+  assert.deepEqual(arranged.map(s => s.id), [...counts.keys()]);
+  assert.equal(arranged[0].cols, 1);
+  assert.deepEqual(arrangeSections(arranged, counts), arranged);
+  assert.deepEqual(arrangeSections([], counts), []);
+
+  for (const [index, rect] of rects.entries()) {
+    assert.ok(!rects.slice(index + 1).some(other => overlaps(rect, other, 32)));
+  }
+});
+
+test('magnetic pull is local, zoom independent in screen pixels and never overshoots', () => {
+  const target = { x: 0, y: 10 };
+  const near = magneticPosition({ x: 20, y: 10 }, target, 1);
+  assert.ok(near.x > 0 && near.x < 20);
+  assert.equal(near.y, 10);
+  assert.equal(magneticPosition({ x: 40, y: 10 }, target, 0.5).x, near.x * 2);
+  assert.deepEqual(magneticPosition(target, target, 1), target);
+  assert.deepEqual(magneticPosition({ x: 100, y: 10 }, target, 1), { x: 100, y: 10 });
 });

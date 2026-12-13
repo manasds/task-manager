@@ -17,6 +17,7 @@ import { signInWithGoogle } from '@/auth/client';
 import { canvasKindSchema, type CanvasKind, type CanvasSection, type CanvasTile } from '@/types/canvas';
 import { detectKind, getDomain, getYouTubeId, positionBetween } from '@/utils/canvas';
 import { boundsOf, boxRect, sectionSpot, type Point, type Rect } from '@/utils/canvasBoard';
+import { transitionBoard } from './boardMotion';
 import CanvasSkeleton from './CanvasSkeleton';
 import CanvasBoard, { type BoardHandle, type TileDrop } from './CanvasBoard';
 import { SignInButton } from '../SignInButton';
@@ -582,10 +583,17 @@ export default function CanvasView() {
   const returnToCanvas = () => (isPhone ? setPhoneOpen(null) : page ? closePage() : boardRef.current?.fit(true));
   const backClass = 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900';
 
+  const selectFilter = (next: Filter) => {
+    if (next === filter) return;
+
+    if (isPhone || page) setFilter(next);
+    else transitionBoard(() => setFilter(next));
+  };
+
   const noResults = filtering && visible.length === 0 && (
     <div role="status" className="flex flex-col items-center gap-2 py-8 text-sm text-slate-600">
       No links match this filter.
-      <button type="button" onClick={() => setFilter('all')} className="btn-paper rounded-xl px-3 py-2 text-xs font-medium">
+      <button type="button" onClick={() => selectFilter('all')} className="btn-paper rounded-xl px-3 py-2 text-xs font-medium">
         Show all links
       </button>
     </div>
@@ -597,7 +605,7 @@ export default function CanvasView() {
         <button
           key={f.id}
           type="button"
-          onClick={() => setFilter(f.id)}
+          onClick={() => selectFilter(f.id)}
           aria-pressed={filter === f.id}
           className={`shrink-0 rounded-full px-3 py-1 text-xs ${
             filter === f.id ? 'bg-slate-900 font-semibold text-white' : 'bg-slate-100 font-medium text-slate-600'
@@ -664,7 +672,7 @@ export default function CanvasView() {
               <button
                 key={f.id}
                 type="button"
-                onClick={() => setFilter(f.id)}
+                onClick={() => selectFilter(f.id)}
                 aria-pressed={filter === f.id}
                 className={`rounded-[9px] px-3 py-1 text-xs ${
                   filter === f.id ? 'bg-white font-semibold text-slate-900 shadow-xs' : 'font-medium text-slate-500 hover:text-slate-800'

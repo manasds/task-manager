@@ -169,3 +169,46 @@ export function isOnScreen(rect: Rect, cam: Camera, view: Viewport): boolean {
     (rect.y + rect.h) * cam.z + cam.y > 0
   );
 }
+
+/** Pull towards a valid slot near its centre without changing the pointer used for hit testing. */
+export function magneticPosition(point: Point, slot: Point, zoom: number): Point {
+  const dx = slot.x - point.x;
+  const dy = slot.y - point.y;
+  const distance = Math.hypot(dx, dy) * zoom;
+  const pull = Math.max(0, 1 - distance / 88) ** 2;
+
+  return { x: point.x + dx * pull, y: point.y + dy * pull };
+}
+
+/** A temporary reading layout. Keep section order and use the tallest box to start the next row. */
+export function arrangeSections(sections: CanvasSection[], counts: ReadonlyMap<string, number>): CanvasSection[] {
+  const gap = 32;
+
+  const sizes = sections.map(section => {
+    const count = counts.get(section.id) ?? 0;
+    const cols = Math.min(section.cols, Math.max(1, count));
+
+    return { cols, w: boxWidth(cols), h: boxHeight(cols, count) };
+  });
+
+  const area = sizes.reduce((sum, size) => sum + (size.w + gap) * (size.h + gap), 0);
+  const rowWidth = Math.max(...sizes.map(size => size.w), Math.sqrt(area * 1.6));
+  let x = 0;
+  let y = 0;
+  let bottom = 0;
+
+  return sections.map((section, index) => {
+    const { cols, w, h } = sizes[index];
+
+    if (x && x + w > rowWidth) {
+      x = 0;
+      y = bottom + gap;
+    }
+
+    const placed = { ...section, x, y, cols };
+    bottom = Math.max(bottom, y + h);
+    x += w + gap;
+
+    return placed;
+  });
+}

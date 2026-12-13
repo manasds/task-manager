@@ -1,12 +1,13 @@
 'use client';
 
 import React, { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { GripHorizontal, LocateFixed, Maximize2, Minus, MousePointer2, Plus, Trash2 } from 'lucide-react';
+import { Grid2X2, GripHorizontal, LocateFixed, Maximize2, Minus, MousePointer2, Plus, Trash2 } from 'lucide-react';
 import type { CanvasSection, CanvasTile } from '@/types/canvas';
 import {
   BOX_HEAD,
   CARD_H,
   CARD_W,
+  arrangeSections,
   boundsOf,
   boxRect,
   boxWidth,
@@ -16,6 +17,7 @@ import {
   defaultBoardCamera,
   fitCamera,
   isOnScreen,
+  magneticPosition,
   slotIndexAt,
   slotPosition,
   zoomCamera,
@@ -23,6 +25,7 @@ import {
   type Point,
   type Rect,
 } from '@/utils/canvasBoard';
+import { transitionBoard } from './boardMotion';
 import { LinkCard, type CardActions } from './LinkCard';
 
 export type TileDrop = { sectionId: string; index: number };
@@ -61,7 +64,7 @@ const DROP_SLACK = 40;
 
 type Gesture =
   | { type: 'pan'; sx: number; sy: number; cx: number; cy: number; moved: boolean }
-  | { type: 'card'; tile: CanvasTile; el: HTMLElement; sx: number; sy: number; gx: number; gy: number; moved: boolean }
+  | { type: 'card'; reduced: boolean; tile: CanvasTile; el: HTMLElement; sx: number; sy: number; gx: number; gy: number; moved: boolean }
   | { type: 'move'; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean }
   | { type: 'resize'; id: string; sx: number; ow: number; moved: boolean };
 
@@ -112,12 +115,14 @@ const BoardCard = memo(function BoardCard({ tile, x, y, dragging, instant, raise
       }`}
       style={{
         zIndex: raised ? 30 : undefined,
-        left: x,
-        top: y,
+        left: 0,
+        top: 0,
         width: CARD_W,
         height: CARD_H,
-        transition: dragging || instant ? 'none' : 'left .2s ease, top .2s ease, box-shadow .15s ease',
-        transform: dragging ? 'rotate(1.5deg) scale(1.04)' : undefined,
+        transition: dragging || instant ? 'none' : 'transform .28s cubic-bezier(.2,.9,.3,1.1), box-shadow .18s ease',
+        transform: dragging
+          ? 'translate3d(var(--drag-x), var(--drag-y), 0) rotate(1.5deg) scale(1.035)'
+          : `translate3d(${x}px, ${y}px, 0)`,
         boxShadow: dragging ? '0 18px 40px rgba(15,23,42,.22)' : undefined,
       }}
     >
@@ -142,19 +147,26 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
   const gestureRef = useRef<Gesture | null>(null);
   /** The pointer that started the current gesture; other fingers are ignored until it ends. */
   const gesturePointerRef = useRef<number | null>(null);
-  const dragPosRef = useRef<Point>({ x: 0, y: 0 });
 
   const [drag, setDrag] = useState<DragState | null>(null);
   const [moving, setMoving] = useState<{ id: string; x: number; y: number } | null>(null);
   const [resizing, setResizing] = useState<{ id: string; cols: number } | null>(null);
+  const [arranged, setArranged] = useState(false);
   const [lost, setLost] = useState(false);
+
+  const displaySections = useMemo(() => {
+    if (!arranged) return sections;
+    const counts = new Map(sections.map(s => [s.id, tilesBySection.get(s.id)?.length ?? 0]));
+
+    return arrangeSections(sections, counts);
+  }, [arranged, sections, tilesBySection]);
 
   /** Every card and box position, including the gap a dragged card would drop into. */
   const layout = useMemo(() => {
     const cards: PlacedCard[] = [];
     const boxes: PlacedBox[] = [];
 
-    for (const original of sections) {
+    for (const original of displaySections) {
       let section = original;
 
       if (moving?.id === section.id) section = { ...section, x: moving.x, y: moving.y };
@@ -175,13 +187,13 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
       }
 
       const gapAtEnd = drag?.target === section.id && drag.index >= slot;
-      boxes.push({ section, rect: boxRect(section, slot + (gapAtEnd ? 1 : 0)), count: slot });
+      boxes.push({ section, rect: boxRect(section, slot + (gapAtEnd ? 1 : 0)), count: tilesBySection.get(section.id)?.length ?? 0 });
     }
 
     const rects = boxes.map(b => b.rect);
 
     return { cards, boxes, content: boundsOf(rects) };
-  }, [sections, tilesBySection, drag, moving, resizing]);
+  }, [displaySections, tilesBySection, drag, moving, resizing]);
 
   const layoutRef = useRef(layout);
 
@@ -260,7 +272,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
 
       if (!target) return;
 
-      if (animate) animateTo(target);
+      if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) animateTo(target);
       else {
         cancelAnimationFrame(animRef.current);
         camRef.current = target;
@@ -306,8 +318,8 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
   // Reset zoom when changing filters, including between two filtered views.
   const hasContent = layout.content !== null;
   useLayoutEffect(() => {
-    if (hasContent) fit(false, 'default');
-  }, [hasContent, fit]);
+    if (hasContent) fit(false, arranged ? 'fit' : 'default');
+  }, [hasContent, fit, arranged]);
 
   // Keep a framed board framed when the window changes size; otherwise just keep it in bounds.
   useEffect(() => {
@@ -374,13 +386,13 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
 
       if (!placed) return;
       const at = toCanvas(sx, sy);
-      gestureRef.current = { type: 'card', tile: placed.tile, el: cardEl, sx, sy, gx: at.x - placed.x, gy: at.y - placed.y, moved: false };
-      dragPosRef.current = { x: placed.x, y: placed.y };
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      gestureRef.current = { type: 'card', reduced, tile: placed.tile, el: cardEl, sx, sy, gx: at.x - placed.x, gy: at.y - placed.y, moved: false };
 
       return;
     }
 
-    const section = boxEl ? sections.find(s => s.id === boxEl.dataset.sectionId) : undefined;
+    const section = boxEl && !arranged ? sections.find(s => s.id === boxEl.dataset.sectionId) : undefined;
 
     if (section && handle === 'resize') {
       gestureRef.current = { type: 'resize', id: section.id, sx, ow: boxWidth(section.cols), moved: false };
@@ -403,7 +415,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
     const count = target ? (tilesBySection.get(target)?.length ?? 0) - Number(target === tile.sectionId) : 0;
     const index = box ? slotIndexAt(box.section, at, count) : 0;
 
-    return { target, index };
+    return { target, index, slot: box ? slotPosition(box.section, index) : null };
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -427,11 +439,11 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
         break;
       case 'card': {
         const at = toCanvas(e.clientX, e.clientY);
-        dragPosRef.current = { x: at.x - g.gx, y: at.y - g.gy };
-        g.el.style.left = `${dragPosRef.current.x}px`;
-        g.el.style.top = `${dragPosRef.current.y}px`;
-        const { target, index } = dropAt(at, g.tile);
-        const { x, y } = dragPosRef.current;
+        const { target, index, slot } = dropAt(at, g.tile);
+        const point = { x: at.x - g.gx, y: at.y - g.gy };
+        const { x, y } = slot && !g.reduced ? magneticPosition(point, slot, z) : point;
+        g.el.style.setProperty('--drag-x', `${x}px`);
+        g.el.style.setProperty('--drag-y', `${y}px`);
         setDrag(prev =>
           !first && prev && prev.target === target && prev.index === index ? prev : { id: g.tile.id, target, index, x, y }
         );
@@ -525,6 +537,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
         <div ref={worldRef} className="absolute left-0 top-0 origin-top-left">
           {layout.boxes.map(({ section, rect, count }) => {
             const target = drag?.target === section.id && section.id !== draggedFrom;
+            const gap = drag?.target === section.id ? slotPosition(section, drag.index) : null;
 
             return (
               <div
@@ -534,15 +547,23 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
                 style={{
                   zIndex: moving?.id === section.id ? 20 : undefined,
                   boxShadow: moving?.id === section.id ? '0 12px 36px rgba(15,23,42,.16)' : undefined,
+                  transform: target ? 'scale(1.015)' : undefined,
                   left: rect.x,
                   top: rect.y,
                   width: rect.w,
                   height: rect.h,
-                  transition: moving ? 'none' : 'width .2s ease, height .2s ease, background-color .2s, border-color .2s',
+                  transition: moving ? 'none' : 'transform .2s ease, width .2s ease, height .2s ease, background-color .2s, border-color .2s',
                 }}
               >
-                <div title="Drag to move · Double-click to open" className="flex cursor-grab items-center gap-2 pl-5 pr-3" style={{ height: BOX_HEAD }}>
-                  <GripHorizontal aria-hidden className="h-6 w-6 shrink-0 text-slate-400" />
+                {gap && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute rounded-2xl border-2 border-dashed border-slate-400 bg-slate-200/50"
+                    style={{ left: gap.x - section.x, top: gap.y - section.y, width: CARD_W, height: CARD_H }}
+                  />
+                )}
+                <div title={arranged ? 'Double-click to open' : 'Drag to move · Double-click to open'} className="flex cursor-grab items-center gap-2 pl-5 pr-3" style={{ height: BOX_HEAD }}>
+                  {!arranged && <GripHorizontal aria-hidden className="h-6 w-6 shrink-0 text-slate-400" />}
                   {renamingId === section.id ? (
                     <input
                       autoFocus
@@ -587,7 +608,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
                     <Maximize2 className="h-[18px] w-[18px]" />
                   </button>
                 </div>
-                {count === 0 && !target && (
+                {count === 0 && !gap && (
                   <p
                     className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 text-xs text-slate-400"
                     style={{ top: BOX_HEAD }}
@@ -596,6 +617,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
                   </p>
                 )}
                 <div
+                  hidden={arranged}
                   data-drag="resize"
                   title="Drag to change columns"
                   className="absolute -right-1.5 top-1/2 h-10 w-3 -translate-y-1/2 cursor-ew-resize rounded-full opacity-0 hover:bg-indigo-300 hover:opacity-100"
@@ -648,6 +670,16 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
           </select>
           {!focusId && (
             <>
+              <button
+                type="button"
+                aria-pressed={arranged}
+                title={arranged ? 'Restore saved layout' : 'Auto-arrange without changing saved positions'}
+                onClick={() => transitionBoard(() => setArranged(value => !value))}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 aria-pressed:bg-slate-900 aria-pressed:text-white"
+              >
+                <Grid2X2 className="size-3.5" />
+                {arranged ? 'Restore layout' : 'Auto-arrange'}
+              </button>
               <span className="mx-1 h-5 w-px shrink-0 bg-slate-200" />
               <button
                 type="button"
