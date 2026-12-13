@@ -12,5 +12,5 @@
 - [Focus Timer](https://trytasky.manasbuilds.me/focus-timer/): Task-attached focus timer, automatic time logging, daily focus goal and streak.
 - [Time Blocking](https://trytasky.manasbuilds.me/time-blocking/): Weekly calendar time-blocking connected directly to the task board.
 - [Kanban Board](https://trytasky.manasbuilds.me/kanban-board/): Four-column personal kanban workflow (To do, Doing, Done, Parking) usable with no login.
-- [Read-Later Canvas](https://trytasky.manasbuilds.me/read-later/): Visual bookmark board, Tasky Saver Chromium extension and Android share sheet.
+- [Read-Later Canvas](https://trytasky.manasbuilds.me/canvas/): Visual bookmark board, Tasky Saver Chromium extension and Android share sheet.
 - [FAQ](https://trytasky.manasbuilds.me/faq/): Free pricing, guest mode vs Google sync, offline PWA mode and JSON export.
