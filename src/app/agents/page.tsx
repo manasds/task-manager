@@ -1,6 +1,7 @@
 import { getSessionUser } from '@/lib/session';
 import { resource } from '@/lib/mcp/config';
 import { pool } from '@/lib/db';
+import ServerUrl from './ServerUrl';
 import KeyForm from './KeyForm';
 import { revoke } from './actions';
 import Login from './login/page';
@@ -23,11 +24,10 @@ export default async function AgentsPage() {
   return (
     <>
       <h1 className="text-2xl tracking-tight">Agent access</h1>
-      <p>Connect an MCP client to {user.email}. Paste this server URL into the client and approve access in Tasky.</p>
-      <code className="block break-all select-all rounded-xl bg-slate-100 p-3">{resource}</code>
-      <KeyForm />
+      <p>Paste this URL into your MCP client, then sign in to Tasky as {user.email} and approve access.</p>
+      <ServerUrl url={resource} />
       <section className="space-y-3 border-t border-slate-100 pt-5">
-        <h2 className="font-medium">Connected apps and keys</h2>
+        <h2 className="font-medium">Connected apps</h2>
         {!rows.length && <p className="text-slate-500">No connections yet.</p>}
         {rows.map(row => (
           <form key={row.kind + row.id} action={revoke} className="flex items-center justify-between gap-3">
@@ -35,12 +35,16 @@ export default async function AgentsPage() {
             <input type="hidden" name="id" value={row.id} />
             <div className="min-w-0 break-words">
               {row.name}
-              <p className="text-xs text-slate-500">{row.expiry ? 'Expires ' + row.expiry : 'OAuth'} · {row.scopes.join(', ')}</p>
+              <p className="text-xs text-slate-500">{row.expiry ? 'Personal key · Expires ' + row.expiry : 'OAuth'} · {row.scopes.join(', ')}</p>
             </div>
             <button className="text-red-600 hover:underline">Revoke</button>
           </form>
         ))}
       </section>
+      <details className="border-t border-slate-100 pt-5">
+        <summary className="cursor-pointer font-medium">Advanced settings</summary>
+        <KeyForm />
+      </details>
     </>
   );
 }

@@ -8,7 +8,7 @@ export default function KeyForm() {
   const [hidden, setHidden] = useState(false);
 
   return (
-    <form action={submit} onSubmit={() => setHidden(false)} className="space-y-3 border-t border-slate-100 pt-5">
+    <form action={submit} onSubmit={() => setHidden(false)} className="space-y-3 pt-4">
       <h2 className="font-medium">Personal key</h2>
       <p>For clients that use a Bearer token. Keys can read tasks and bookmarks and expire in 90 days.</p>
       <input name="name" required maxLength={60} aria-label="Key name" placeholder="Key name, e.g. My bot"
