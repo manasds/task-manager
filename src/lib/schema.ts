@@ -119,4 +119,111 @@ CREATE TABLE IF NOT EXISTS extension_tokens (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   last_used_at TIMESTAMPTZ
 );
+
+-- Better Auth OAuth provider. Keep these tables aligned with the pinned plugin.
+CREATE TABLE IF NOT EXISTS "oauthClient" (
+  "id" text not null primary key,
+  "clientId" text not null unique,
+  "clientSecret" text,
+  "disabled" boolean,
+  "skipConsent" boolean,
+  "enableEndSession" boolean,
+  "subjectType" text,
+  "scopes" jsonb,
+  "userId" text references "user" ("id") on delete cascade,
+  "createdAt" timestamptz,
+  "updatedAt" timestamptz,
+  "name" text,
+  "uri" text,
+  "icon" text,
+  "contacts" jsonb,
+  "tos" text,
+  "policy" text,
+  "softwareId" text,
+  "softwareVersion" text,
+  "softwareStatement" text,
+  "redirectUris" jsonb not null,
+  "postLogoutRedirectUris" jsonb,
+  "tokenEndpointAuthMethod" text,
+  "grantTypes" jsonb,
+  "responseTypes" jsonb,
+  "public" boolean,
+  "type" text,
+  "requirePKCE" boolean,
+  "referenceId" text,
+  "metadata" jsonb
+);
+
+CREATE TABLE IF NOT EXISTS "oauthRefreshToken" (
+  "id" text not null primary key,
+  "token" text not null unique,
+  "clientId" text not null references "oauthClient" ("clientId") on delete cascade,
+  "sessionId" text references "session" ("id") on delete set null,
+  "userId" text not null references "user" ("id") on delete cascade,
+  "referenceId" text,
+  "expiresAt" timestamptz not null,
+  "createdAt" timestamptz not null,
+  "revoked" timestamptz,
+  "authTime" timestamptz,
+  "scopes" jsonb not null
+);
+
+CREATE TABLE IF NOT EXISTS "oauthAccessToken" (
+  "id" text not null primary key,
+  "token" text not null unique,
+  "clientId" text not null references "oauthClient" ("clientId") on delete cascade,
+  "sessionId" text references "session" ("id") on delete set null,
+  "userId" text references "user" ("id") on delete cascade,
+  "referenceId" text,
+  "refreshId" text references "oauthRefreshToken" ("id") on delete cascade,
+  "expiresAt" timestamptz not null,
+  "createdAt" timestamptz not null,
+  "scopes" jsonb not null
+);
+
+CREATE TABLE IF NOT EXISTS "oauthConsent" (
+  "id" text not null primary key,
+  "clientId" text not null references "oauthClient" ("clientId") on delete cascade,
+  "userId" text references "user" ("id") on delete cascade,
+  "referenceId" text,
+  "scopes" jsonb not null,
+  "createdAt" timestamptz not null,
+  "updatedAt" timestamptz not null
+);
+
+CREATE INDEX IF NOT EXISTS "oauthClient_userId_idx" on "oauthClient" ("userId");
+
+CREATE INDEX IF NOT EXISTS "oauthRefreshToken_clientId_idx" on "oauthRefreshToken" ("clientId");
+
+CREATE INDEX IF NOT EXISTS "oauthRefreshToken_sessionId_idx" on "oauthRefreshToken" ("sessionId");
+
+CREATE INDEX IF NOT EXISTS "oauthRefreshToken_userId_idx" on "oauthRefreshToken" ("userId");
+
+CREATE INDEX IF NOT EXISTS "oauthAccessToken_clientId_idx" on "oauthAccessToken" ("clientId");
+
+CREATE INDEX IF NOT EXISTS "oauthAccessToken_sessionId_idx" on "oauthAccessToken" ("sessionId");
+
+CREATE INDEX IF NOT EXISTS "oauthAccessToken_userId_idx" on "oauthAccessToken" ("userId");
+
+CREATE INDEX IF NOT EXISTS "oauthAccessToken_refreshId_idx" on "oauthAccessToken" ("refreshId");
+
+CREATE INDEX IF NOT EXISTS "oauthConsent_clientId_idx" on "oauthConsent" ("clientId");
+
+CREATE INDEX IF NOT EXISTS "oauthConsent_userId_idx" on "oauthConsent" ("userId");
+
+CREATE TABLE IF NOT EXISTS agent_keys (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  token_hash TEXT UNIQUE NOT NULL,
+  scopes JSONB NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT now() + interval '90 days'
+);
+CREATE INDEX IF NOT EXISTS agent_keys_user_idx ON agent_keys(user_id);
+
+CREATE TABLE IF NOT EXISTS agent_usage (
+  user_id TEXT PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
+  bucket TIMESTAMPTZ NOT NULL,
+  requests INTEGER NOT NULL
+);
 `;

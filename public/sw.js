@@ -49,7 +49,7 @@ self.addEventListener('fetch', (event) => {
 
   // Ignore non-GET requests. Auth callbacks and document sync must hit the network.
   if (event.request.method !== 'GET') return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/agents')) return;
 
   // Cache-first for Google Fonts
   if (url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com') {

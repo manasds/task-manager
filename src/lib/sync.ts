@@ -134,7 +134,7 @@ function editWins(baseSeq: number, updatedAt: string, current: { seq: number; up
   return Date.parse(updatedAt) >= current.updatedAt.getTime();
 }
 
-export async function pushChanges(userId: string, request: PushRequest): Promise<PushResponse> {
+export async function pushChanges(userId: string, request: PushRequest, policy: 'merge' | 'exact' = 'merge'): Promise<PushResponse> {
   const client = await pool.connect();
 
   try {
@@ -187,14 +187,17 @@ export async function pushChanges(userId: string, request: PushRequest): Promise
     for (const change of request.changes) {
       const current = currentById.get(change.id);
 
-      const wins = editWins(
-        change.baseSeq,
-        change.updatedAt,
-        current ? { seq: Number(current.server_seq), updatedAt: current.client_updated_at } : null
-      );
+      // Agent edits must match the version read, even when their clock is newer.
+      const wins = policy === 'exact'
+        ? (current ? current.data !== null && Number(current.server_seq) === change.baseSeq : change.baseSeq === 0)
+        : editWins(
+            change.baseSeq,
+            change.updatedAt,
+            current ? { seq: Number(current.server_seq), updatedAt: current.client_updated_at } : null
+          );
 
       if (!wins) {
-        response.rejected.push(toRow(current!));
+        if (current) response.rejected.push(toRow(current));
         continue;
       }
 

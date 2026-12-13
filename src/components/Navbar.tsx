@@ -151,6 +151,9 @@ function UtilityMenu({
                   Retry sync
                 </button>
               )}
+              <Link href="/agents" role="menuitem" className={menuItemClass} onClick={() => setOpen(false)}>
+                Agent access
+              </Link>
               <button type="button" role="menuitem" className={menuItemClass} onClick={() => closeAnd(onSignOut)}>
                 Sign out
               </button>

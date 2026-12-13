@@ -1,3 +1,5 @@
+import { oauthProvider } from '@better-auth/oauth-provider';
+import { digest, resource, scopes } from './mcp/config';
 import { betterAuth } from 'better-auth';
 import { nextCookies } from 'better-auth/next-js';
 import { pool } from './db';
@@ -31,5 +33,21 @@ export const auth = betterAuth({
       prompt: 'select_account',
     },
   },
-  plugins: [nextCookies()],
+  plugins: [
+    oauthProvider({
+      loginPage: '/agents/login',
+      consentPage: '/agents/consent',
+      scopes,
+      validAudiences: [resource],
+      grantTypes: ['authorization_code', 'refresh_token'],
+      allowDynamicClientRegistration: true,
+      allowUnauthenticatedClientRegistration: true,
+      // This provider issues opaque tokens exclusively for the Tasky MCP resource.
+      disableJwtPlugin: true,
+      prefix: { opaqueAccessToken: 'tasky_at_', refreshToken: 'tasky_rt_' },
+      storeTokens: { hash: digest },
+      clientPrivileges: async () => false,
+    }),
+    nextCookies(),
+  ],
 });
