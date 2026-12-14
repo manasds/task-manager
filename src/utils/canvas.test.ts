@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import { canvasTileSchema } from '../types/canvas';
-import { detectKind, getYouTubeId, positionBetween } from './canvas';
+import { detectKind, getYouTubeId, positionBetween, searchCanvas } from './canvas';
 
 test('positionBetween', () => {
   assert.equal(positionBetween(2, 4), 3);
@@ -29,6 +29,42 @@ describe('canvasTileSchema', () => {
     position: 1,
     createdAt: '2026-01-01T00:00:00.000Z',
   };
+
+  test('search combines words across the title, URL, notes and section without changing order', () => {
+    const section = { id: 's', name: 'Design', x: 0, y: 0, cols: 2, createdAt: valid.createdAt };
+    const first = canvasTileSchema.parse({ ...valid, title: 'Café', note: 'Typography', sectionId: section.id });
+    const second = canvasTileSchema.parse({ ...valid, id: 't2' });
+    const tiles = [first, second];
+
+    assert.deepEqual(searchCanvas(tiles, [section], '  CAFE  typo design example.com/post '), [first]);
+    assert.deepEqual(searchCanvas(tiles, [section], 'example.com'), tiles);
+    assert.deepEqual(searchCanvas(tiles, [section], 'design missing'), []);
+    assert.equal(searchCanvas(tiles, [section], '  '), tiles);
+  });
+
+  test('search corrects omitted, extra, substituted and swapped letters across fields', () => {
+    const section = { id: 's', name: 'Design', x: 0, y: 0, cols: 2, createdAt: valid.createdAt };
+
+    const tile = canvasTileSchema.parse({
+      ...valid, title: 'Durable', url: 'https://youtube.com/watch', note: 'Typography', sectionId: section.id,
+    });
+
+    for (const query of ['durble', 'durrable', 'durxble', 'desgin', 'YOTUBE', 'typxgraphz', 'durble desgin yotube']) {
+      assert.deepEqual(searchCanvas([tile], [section], query), [tile], query);
+    }
+
+    for (const query of ['durble absent', 'dxxable', 'typxgrxphz', 'watxh 123']) {
+      assert.deepEqual(searchCanvas([tile], [section], query), [], query);
+    }
+  });
+
+  test('literal results take precedence and short terms stay exact', () => {
+    const first = canvasTileSchema.parse({ ...valid, title: 'Durable cat' });
+    const second = canvasTileSchema.parse({ ...valid, id: 't2', title: 'Durble' });
+    assert.deepEqual(searchCanvas([first, second], [], 'durble'), [second]);
+    assert.deepEqual(searchCanvas([first], [], 'cot'), []);
+    assert.deepEqual(searchCanvas([second], [], 'durable'), [second]);
+  });
 
   test('accepts a valid tile', () => {
     assert.equal(canvasTileSchema.safeParse(valid).success, true);

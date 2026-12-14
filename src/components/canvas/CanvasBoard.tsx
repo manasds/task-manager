@@ -9,8 +9,7 @@ import {
   CARD_W,
   arrangeSections,
   boundsOf,
-  boxRect,
-  boxWidth,
+  visibleBoxRect,
   clampCamera,
   colsForWidth,
   contains,
@@ -30,16 +29,23 @@ import { LinkCard, type CardActions } from './LinkCard';
 
 export type TileDrop = { sectionId: string; index: number };
 
+export interface SectionSnapshot {
+  box: Rect;
+  /** Viewport coordinates, including the board's current pan and zoom. */
+  cards: Map<string, DOMRect>;
+}
+
 export interface BoardHandle {
   /** Frame the whole board. */
   fit: (animate: boolean) => void;
   /** Where a box is drawn, relative to the board element; null when it is not on the board. */
-  screenRectOf: (sectionId: string) => Rect | null;
+  sectionSnapshot: (sectionId: string) => SectionSnapshot | null;
 }
 
 interface Props extends CardActions {
   sections: CanvasSection[];
   filter: string;
+  searchQuery: string | null;
   /** Each section's tiles that pass the current filter, in display order. */
   tilesBySection: Map<string, CanvasTile[]>;
   focusId: string | null;
@@ -104,6 +110,7 @@ const BoardCard = memo(function BoardCard({ tile, x, y, dragging, instant, raise
   return (
     <article
       data-tile-id={tile.id}
+      data-owner={tile.sectionId}
       role="link"
       tabIndex={0}
       aria-label={`Open ${tile.title}`}
@@ -187,7 +194,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
       }
 
       const gapAtEnd = drag?.target === section.id && drag.index >= slot;
-      boxes.push({ section, rect: boxRect(section, slot + (gapAtEnd ? 1 : 0)), count: tilesBySection.get(section.id)?.length ?? 0 });
+      boxes.push({ section, rect: visibleBoxRect(section, slot + (gapAtEnd ? 1 : 0)), count: tilesBySection.get(section.id)?.length ?? 0 });
     }
 
     const rects = boxes.map(b => b.rect);
@@ -204,6 +211,8 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
 
   const viewSize = () => ({ width: viewportRef.current?.clientWidth ?? 0, height: viewportRef.current?.clientHeight ?? 0 });
 
+  const searching = !!props.searchQuery;
+
   const fitTarget = useCallback((useDefault = false): Camera | null => {
     const { content } = layoutRef.current;
     const view = viewSize();
@@ -211,10 +220,10 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
     if (!content || view.width < 50) return null;
 
     const area = { width: view.width, height: view.height - BAR_SPACE };
-    const filtering = props.filter !== 'all';
+    const filtering = props.filter !== 'all' || searching;
 
     return useDefault ? defaultBoardCamera(content, area, filtering) : fitCamera(content, area, FIT_PAD, filtering ? 0.67 : 0.6);
-  }, [props.filter]);
+  }, [props.filter, searching]);
 
   /** Draw the camera: clamp it to the content, move the board, and decide whether to offer the way back. */
   const applyCam = useCallback(() => {
@@ -297,29 +306,58 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
     ref,
     () => ({
       fit,
-      screenRectOf: id => {
-        const el = worldRef.current?.querySelector(`[data-section-id="${CSS.escape(id)}"]`);
+      sectionSnapshot: id => {
+        const world = worldRef.current;
+        const el = world?.querySelector(`[data-section-id="${CSS.escape(id)}"]`);
         const root = rootRef.current?.getBoundingClientRect();
 
-        if (!el || !root) return null;
+        if (!world || !el || !root) return null;
         const r = el.getBoundingClientRect();
 
-        return { x: r.left - root.left, y: r.top - root.top, w: r.width, h: r.height };
+        const cards = new Map<string, DOMRect>();
+
+        for (const card of world.querySelectorAll<HTMLElement>(`[data-owner="${CSS.escape(id)}"]`)) {
+          const tileId = card.dataset.tileId;
+          const bounds = card.getBoundingClientRect();
+
+          if (tileId && bounds.right > root.left && bounds.left < root.right && bounds.bottom > root.top && bounds.top < root.bottom) {
+            cards.set(tileId, bounds);
+          }
+        }
+
+        return { box: { x: r.left - root.left, y: r.top - root.top, w: r.width, h: r.height }, cards };
       },
     }),
     [fit]
   );
 
+  // Capture the unfiltered camera before the results can clamp its position.
+  const beforeSearch = useRef<{ camera: Camera; framing: typeof framing.current } | null>(null);
+  const hasContent = layout.content !== null;
+  useLayoutEffect(() => {
+    if (props.searchQuery === null && beforeSearch.current) {
+      cancelAnimationFrame(animRef.current);
+      camRef.current = beforeSearch.current.camera;
+      framing.current = beforeSearch.current.framing;
+      beforeSearch.current = null;
+      applyCam();
+
+      return;
+    }
+
+    if (props.searchQuery !== null && !beforeSearch.current) {
+      beforeSearch.current = { camera: camRef.current, framing: framing.current };
+
+      return;
+    }
+
+    if (hasContent) fit(false, arranged || props.searchQuery ? 'fit' : 'default');
+  }, [hasContent, fit, arranged, props.searchQuery, applyCam]);
+
   // Re-clamp and re-check after every change to what is drawn.
   useLayoutEffect(() => {
     applyCam();
   }, [layout, applyCam, focusId]);
-
-  // Reset zoom when changing filters, including between two filtered views.
-  const hasContent = layout.content !== null;
-  useLayoutEffect(() => {
-    if (hasContent) fit(false, arranged ? 'fit' : 'default');
-  }, [hasContent, fit, arranged]);
 
   // Keep a framed board framed when the window changes size; otherwise just keep it in bounds.
   useEffect(() => {
@@ -395,7 +433,8 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
     const section = boxEl && !arranged ? sections.find(s => s.id === boxEl.dataset.sectionId) : undefined;
 
     if (section && handle === 'resize') {
-      gestureRef.current = { type: 'resize', id: section.id, sx, ow: boxWidth(section.cols), moved: false };
+      const ow = visibleBoxRect(section, tilesBySection.get(section.id)?.length ?? 0).w;
+      gestureRef.current = { type: 'resize', id: section.id, sx, ow, moved: false };
     } else if (section) {
       gestureRef.current = { type: 'move', id: section.id, sx, sy, ox: section.x, oy: section.y, moved: false };
     } else {
@@ -408,7 +447,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
     const { boxes } = layoutRef.current;
 
     const box =
-      boxes.find(b => contains(boxRect(b.section, tilesBySection.get(b.section.id)?.length ?? 0), at)) ??
+      boxes.find(b => contains(visibleBoxRect(b.section, tilesBySection.get(b.section.id)?.length ?? 0), at)) ??
       boxes.find(b => contains({ ...b.rect, h: b.rect.h + DROP_SLACK }, at));
 
     const target = box?.section.id ?? null;

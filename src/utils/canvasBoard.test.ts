@@ -16,10 +16,12 @@ import {
   fitCamera,
   isOnScreen,
   magneticPosition,
+  newSectionSpot,
   overlaps,
   sectionSpot,
   slotIndexAt,
   slotPosition,
+  visibleBoxRect,
   zoomCamera,
 } from './canvasBoard';
 
@@ -32,6 +34,32 @@ test('box size follows its columns and cards', () => {
   assert.ok(boxHeight(2, 0) > BOX_HEAD);
   assert.equal(boxHeight(2, 1), boxHeight(2, 2));
   assert.ok(boxHeight(2, 3) > boxHeight(2, 2));
+});
+
+test('the regular board shrinks to occupied columns and expands as cards arrive', () => {
+  const wide = { ...section, cols: 4 };
+  assert.equal(visibleBoxRect(section, 1).w, boxWidth(1));
+  assert.equal(visibleBoxRect(wide, 2).w, boxWidth(2));
+  assert.deepEqual(visibleBoxRect(wide, 5), boxRect(wide, 5));
+  assert.deepEqual(visibleBoxRect(section, 0), boxRect(section, 0));
+  assert.equal(boxRect(section, 1).w, boxWidth(2));
+});
+
+test('new sections start beside the last section, even on a wide board', () => {
+  assert.deepEqual(newSectionSpot([], 2), { x: 0, y: 0 });
+  const last = boxRect({ ...section, x: 2000 }, 3);
+  assert.deepEqual(newSectionSpot([boxRect(section, 1), last], 2), { x: last.x + last.w + 60, y: last.y });
+});
+
+test('new sections skip staggered neighbours and tall boxes in any order', () => {
+  const last = boxRect(section, 1);
+  const tall = boxRect({ ...section, x: 700, y: -500 }, 8);
+  const offset = boxRect({ ...section, x: 1300, y: 100 }, 1);
+  const below = boxRect({ ...section, x: 1900, y: 900 }, 1);
+  const occupied = [offset, below, tall, last];
+  const spot = newSectionSpot(occupied, 2);
+  assert.deepEqual(spot, { x: offset.x + offset.w + 60, y: last.y });
+  assert.ok(occupied.every(box => !overlaps(boxRect({ ...section, ...spot }, 0), box, 60)));
 });
 
 test('slots and the slot under a point agree', () => {

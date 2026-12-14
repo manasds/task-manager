@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import type { CanvasSection, CanvasTile } from '@/types/canvas';
 import type { Rect } from '@/utils/canvasBoard';
+import type { SectionSnapshot } from './CanvasBoard';
 import { LinkCard, type CardActions } from './LinkCard';
 
 interface Props extends CardActions {
@@ -11,9 +12,9 @@ interface Props extends CardActions {
   /** The section's tiles that pass the current filter, in order. */
   tiles: CanvasTile[];
   /** The box this page grows out of, relative to the page's container; null opens it in place. */
-  from: Rect | null;
+  from: SectionSnapshot | null;
   /** Set when closing: shrink back into this box, or just fade when it is gone. */
-  closingTo: Rect | 'fade' | null;
+  closingTo: SectionSnapshot | 'fade' | null;
   onClosed: () => void;
   onClose: () => void;
   onDeleteSection: () => void;
@@ -22,7 +23,8 @@ interface Props extends CardActions {
   onReorder: (id: string, index: number) => void;
 }
 
-const EASE = 'cubic-bezier(.2,.8,.2,1)';
+const OPEN = { duration: 440, easing: 'cubic-bezier(.22,.82,.22,1)' };
+const CLOSE = { duration: 310, easing: 'cubic-bezier(.4,0,.22,1)', fill: 'forwards' } as const;
 const FULL = 'inset(0px 0px 0px 0px round 0px)';
 
 /** On touch a card waits for a short hold before it drags, so a swipe still scrolls the page. */
@@ -44,11 +46,44 @@ function sectionClip(el: HTMLElement, rect: Rect) {
   return `inset(${rect.y}px ${right}px ${bottom}px ${rect.x}px round 16px)`;
 }
 
+/** Match the visible cards by id, even if the grid wrapped or the page was scrolled. */
+function animateCards(elements: Map<string, HTMLElement>, snapshot: SectionSnapshot, closing: boolean) {
+  const animations: Animation[] = [];
+  const moves = [];
+
+  for (const [id, card] of elements) {
+    const board = snapshot.cards.get(id);
+    const page = card.getBoundingClientRect();
+
+    if (page.bottom <= 0 || page.top >= window.innerHeight) continue;
+
+    // A quick Escape can catch an opening card partway through its translation.
+    const style = getComputedStyle(card);
+    const current = { transform: style.transform, opacity: style.opacity };
+    const offset = new DOMMatrix(current.transform === 'none' ? undefined : current.transform);
+    const x = board ? board.left - page.left + offset.e : 0;
+    const y = board ? board.top - page.top + offset.f : 18;
+
+    const transform = board
+      ? `translate(${x}px, ${y}px) scale(${board.width / card.offsetWidth}, ${board.height / card.offsetHeight})`
+      : 'translateY(18px) scale(.97)';
+
+    const small = { transform, opacity: board ? 1 : 0 };
+    moves.push({ card, frames: closing ? [current, small] : [small, current] });
+  }
+
+  for (const { card, frames } of moves) {
+    animations.push(card.animate(frames, closing ? CLOSE : OPEN));
+  }
+
+  return animations;
+}
+
 /** A section opened as its own page: the box grows to fill the screen and its cards spread out in a grid. */
 export default function SectionPage(props: Props) {
   const { section, tiles, from, closingTo, onClosed, onOpen, onReorder } = props;
   const rootRef = useRef<HTMLElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const cardEls = useRef(new Map<string, HTMLElement>());
   const draggedEl = useRef<HTMLElement | null>(null);
   const beforeRects = useRef<Map<string, DOMRect> | null>(null);
@@ -59,30 +94,31 @@ export default function SectionPage(props: Props) {
     dragRef.current = drag;
   }, [drag]);
 
-  // Reveal the page at its final size so the grid keeps its columns throughout the transition.
   useLayoutEffect(() => {
     const el = rootRef.current;
-    const content = contentRef.current;
+    const header = headerRef.current;
 
-    if (!el || !content || !from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const reveal = el.animate([{ clipPath: sectionClip(el, from) }, { clipPath: FULL }], { duration: 340, easing: EASE });
+    if (!el || !header || !from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cards = animateCards(cardEls.current, from, false);
+    const reveal = el.animate([{ clipPath: sectionClip(el, from.box) }, { clipPath: FULL }], OPEN);
 
-    const enter = content.animate(
-      [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }],
-      { delay: 65, duration: 220, easing: EASE, fill: 'backwards' },
+    const enter = header.animate(
+      [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }],
+      { delay: 90, duration: 240, easing: OPEN.easing, fill: 'backwards' },
     );
 
     return () => {
       reveal.cancel();
       enter.cancel();
+      cards.forEach(animation => animation.cancel());
     };
   }, [from]);
 
   useLayoutEffect(() => {
     const el = rootRef.current;
-    const content = contentRef.current;
+    const header = headerRef.current;
 
-    if (!closingTo || !el || !content) return;
+    if (!closingTo || !el || !header) return;
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onClosed();
@@ -91,24 +127,23 @@ export default function SectionPage(props: Props) {
     }
 
     const clip = getComputedStyle(el).clipPath;
+    const cards = closingTo === 'fade' ? [] : animateCards(cardEls.current, closingTo, true);
 
     const exit = el.animate(
       closingTo === 'fade'
         ? [{ opacity: 1 }, { opacity: 0 }]
-        : [{ clipPath: clip === 'none' ? FULL : clip }, { clipPath: sectionClip(el, closingTo) }],
-      { duration: 230, easing: EASE, fill: 'forwards' },
+        : [{ clipPath: clip === 'none' ? FULL : clip }, { clipPath: sectionClip(el, closingTo.box) }],
+      CLOSE,
     );
 
-    const fade = content.animate([{ opacity: getComputedStyle(content).opacity }, { opacity: 0 }], {
-      duration: 100, fill: 'forwards',
-    });
-
+    const fade = header.animate([{ opacity: 0 }], { duration: 110, fill: 'forwards' });
     exit.onfinish = onClosed;
 
     return () => {
       exit.onfinish = null;
       exit.cancel();
       fade.cancel();
+      cards.forEach(animation => animation.cancel());
     };
   }, [closingTo, onClosed]);
 
@@ -126,11 +161,10 @@ export default function SectionPage(props: Props) {
       const b = el.getBoundingClientRect();
 
       if (a.left === b.left && a.top === b.top) continue;
-      el.style.transition = 'none';
-      el.style.transform = `translate(${a.left - b.left}px, ${a.top - b.top}px)`;
-      el.getBoundingClientRect();
-      el.style.transition = 'transform .2s ease';
-      el.style.transform = '';
+      el.animate(
+        [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }],
+        { duration: 200, easing: 'ease' },
+      );
     }
   }, [drag?.index]);
 
@@ -257,21 +291,8 @@ export default function SectionPage(props: Props) {
       aria-label={section.name}
       className="absolute inset-0 z-30 flex flex-col overflow-hidden border border-slate-200 bg-page"
     >
-      <div ref={contentRef} className="flex min-h-0 flex-1 flex-col">
-        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-100 bg-white px-4">
-          <h2 className="truncate text-base font-medium tracking-tight text-slate-900">{section.name}</h2>
-          <span className="shrink-0 text-xs tabular-nums text-slate-500">
-            {tiles.length} {tiles.length === 1 ? 'link' : 'links'}
-          </span>
-          <button
-            type="button"
-            onClick={props.onDeleteSection}
-            title="Delete section"
-            aria-label={`Delete ${section.name}`}
-            className="ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-red-600"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <header ref={headerRef} className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-100 bg-white px-4">
           <button
             type="button"
             onClick={props.onClose}
@@ -280,6 +301,15 @@ export default function SectionPage(props: Props) {
             className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Board
+          </button>
+          <button
+            type="button"
+            onClick={props.onDeleteSection}
+            title="Delete section"
+            aria-label={`Delete ${section.name}`}
+            className="ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-red-600"
+          >
+            <Trash2 className="h-4 w-4" />
           </button>
         </header>
 
@@ -307,7 +337,7 @@ export default function SectionPage(props: Props) {
                     onContextMenu={e => {
                       if (drag) e.preventDefault();
                     }}
-                    className={`${cardClass} card-lift cursor-grab focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400`}
+                    className={`${cardClass} origin-top-left card-lift cursor-grab focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400`}
                     style={{ touchAction: 'pan-y' }}
                   >
                     <LinkCard tile={tile} size="page" onToggleDone={props.onToggleDone} onEdit={props.onEdit} onDelete={props.onDelete} />

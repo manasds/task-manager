@@ -49,6 +49,15 @@ export function boxRect(section: CanvasSection, count: number): Rect {
   return { x: section.x, y: section.y, w: boxWidth(section.cols), h: boxHeight(section.cols, count) };
 }
 
+/** Keep room for future cards in saved placement, but draw only occupied columns. */
+export function visibleBoxRect(section: CanvasSection, count: number): Rect {
+  const rect = boxRect(section, count);
+
+  if (count > 0 && count < section.cols) rect.w = boxWidth(count);
+
+  return rect;
+}
+
 /** Top-left of the card in grid slot `index` of a box. */
 export function slotPosition(section: CanvasSection, index: number): Point {
   return {
@@ -114,6 +123,22 @@ function centeredCamera(rect: Rect, view: Viewport, z: number): Camera {
 /** The initial scale depends on the filter, independently of how many sections match. */
 export function defaultBoardCamera(content: Rect, view: Viewport, filtering: boolean): Camera {
   return centeredCamera(content, view, filtering ? 0.67 : 0.6);
+}
+
+/** Start beside the most recent section and skip any boxes crossing that row. */
+export function newSectionSpot(occupied: Rect[], cols: number): Point {
+  const last = occupied.at(-1);
+
+  if (!last) return { x: 0, y: 0 };
+  const gap = 60;
+  const candidate = { x: last.x + last.w + gap, y: last.y, w: boxWidth(cols), h: boxHeight(cols, 0) };
+
+  // Moving right can only encounter boxes farther along the row.
+  for (const box of [...occupied].sort((a, b) => a.x - b.x)) {
+    if (overlaps(candidate, box, gap)) candidate.x = box.x + box.w + gap;
+  }
+
+  return { x: candidate.x, y: candidate.y };
 }
 
 /** Find the closest clear position using the edges of neighbouring sections. */
