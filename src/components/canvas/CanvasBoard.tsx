@@ -534,7 +534,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
         }}
         onDoubleClick={onDoubleClick}
       >
-        <div ref={worldRef} className="absolute left-0 top-0 origin-top-left">
+        <div ref={worldRef} data-covered={focusId ? true : undefined} className="absolute left-0 top-0 origin-top-left">
           {layout.boxes.map(({ section, rect, count }) => {
             const target = drag?.target === section.id && section.id !== draggedFrom;
             const gap = drag?.target === section.id ? slotPosition(section, drag.index) : null;

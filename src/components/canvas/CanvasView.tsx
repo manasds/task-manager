@@ -586,8 +586,7 @@ export default function CanvasView() {
   const selectFilter = (next: Filter) => {
     if (next === filter) return;
 
-    if (isPhone || page) setFilter(next);
-    else transitionBoard(() => setFilter(next));
+    transitionBoard(() => setFilter(next));
   };
 
   const noResults = filtering && visible.length === 0 && (

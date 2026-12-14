@@ -57,7 +57,7 @@ function SectionRow({ name, tiles, muted, onOpen }: { name: string; tiles: Canva
   const domains = [...new Set(tiles.map(t => getDomain(t.url)))];
 
   return (
-    <li>
+    <li data-filter-item>
       <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 border-b border-slate-100 py-4 text-left active:bg-slate-50">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">

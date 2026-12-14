@@ -494,22 +494,48 @@ select:not([multiple]) {
   .bg-white.shadow-xs { background-color: #303036; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.4); }
 }
 
-/* Match retained board elements across filter changes, including camera translation and zoom. */
-.canvas-transition :is([data-section-id], [data-tile-id]) {
+/* Capture the final positions immediately so the browser can interpolate the camera and grid together. */
+.canvas-transition :is([data-section-id], [data-tile-id], [data-filter-item]) {
   view-transition-name: match-element;
   transition: none !important;
 }
+.canvas-transition :is([data-tile-id], [data-filter-item]) {
+  view-transition-class: canvas-card;
+}
+.canvas-transition [data-covered] :is([data-section-id], [data-tile-id]) {
+  view-transition-name: none;
+}
 .canvas-transition::view-transition-group(*) {
-  animation-duration: 320ms;
-  animation-timing-function: cubic-bezier(.2,.8,.2,1);
+  animation-duration: 520ms;
+  animation-timing-function: cubic-bezier(.32,0,.16,1);
   pointer-events: none;
 }
+.canvas-transition::view-transition-group(root) {
+  animation-duration: 160ms;
+}
 .canvas-transition::view-transition-old(*):only-child {
-  animation: canvas-leave 160ms ease-in both;
+  animation: canvas-leave 270ms cubic-bezier(.45,0,.8,.4) both;
 }
 .canvas-transition::view-transition-new(*):only-child {
-  animation: canvas-leave 230ms 60ms ease-out reverse both;
+  animation: canvas-arrive 390ms 110ms cubic-bezier(.2,.8,.22,1) both;
+}
+.canvas-transition::view-transition-old(.canvas-card):only-child {
+  animation-name: card-leave;
+}
+.canvas-transition::view-transition-new(.canvas-card):only-child {
+  animation-name: card-arrive;
+  animation-delay: 160ms;
 }
 @keyframes canvas-leave {
-  to { opacity: 0; scale: .92; }
+  to { opacity: 0; scale: .82; }
+}
+@keyframes canvas-arrive {
+  from { opacity: 0; scale: .84; }
+}
+@keyframes card-leave {
+  to { opacity: 0; scale: .66; translate: 0 32px; }
+}
+@keyframes card-arrive {
+  from { opacity: 0; scale: .72; translate: 0 38px; }
+  75% { opacity: 1; scale: 1.025; translate: 0 -3px; }
 }

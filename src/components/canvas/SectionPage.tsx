@@ -292,6 +292,7 @@ export default function SectionPage(props: Props) {
                 <React.Fragment key={tile.id}>
                   {drag?.index === i && gap}
                   <article
+                    data-filter-item
                     ref={el => {
                       if (el) cardEls.current.set(tile.id, el);
                       else cardEls.current.delete(tile.id);
