@@ -14,9 +14,9 @@ export const canvasTileSchema = z.object({
   /** Sort key, ascending, within the tile's section. Moving a tile changes only its own position, so a drag is one update. */
   position: z.number().finite(),
   createdAt: z.iso.datetime(),
-  /** The section box the tile sits in. Null for a tile placed loose on the canvas, or one not placed yet. */
+  /** The section box the tile sits in. Null only for legacy data awaiting placement. */
   sectionId: z.string().min(1).max(200).nullable().default(null),
-  /** Canvas coordinates of a loose tile; null while it sits in a section. */
+  /** Legacy board coordinates, cleared when the tile is saved. */
   x: z.number().finite().nullable().default(null),
   y: z.number().finite().nullable().default(null),
   /** Preview image from the link's page. Null until a preview was looked up, '' when the page has none. */

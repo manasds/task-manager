@@ -1,20 +1,22 @@
 'use client';
 
 import React, { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { GripHorizontal, LocateFixed, Maximize2, Minus, MousePointer2, Plus, Trash2 } from 'lucide-react';
+import { Grid2X2, GripHorizontal, LocateFixed, Maximize2, Minus, MousePointer2, Plus, Trash2 } from 'lucide-react';
 import type { CanvasSection, CanvasTile } from '@/types/canvas';
 import {
   BOX_HEAD,
   CARD_H,
   CARD_W,
+  arrangeSections,
   boundsOf,
-  boxRect,
-  boxWidth,
+  visibleBoxRect,
   clampCamera,
   colsForWidth,
   contains,
+  defaultBoardCamera,
   fitCamera,
   isOnScreen,
+  magneticPosition,
   slotIndexAt,
   slotPosition,
   zoomCamera,
@@ -22,23 +24,30 @@ import {
   type Point,
   type Rect,
 } from '@/utils/canvasBoard';
+import { transitionBoard } from './boardMotion';
 import { LinkCard, type CardActions } from './LinkCard';
 
-export type TileDrop = { kind: 'section'; sectionId: string; index: number } | { kind: 'loose'; point: Point };
+export type TileDrop = { sectionId: string; index: number };
+
+export interface SectionSnapshot {
+  box: Rect;
+  /** Viewport coordinates, including the board's current pan and zoom. */
+  cards: Map<string, DOMRect>;
+}
 
 export interface BoardHandle {
   /** Frame the whole board. */
   fit: (animate: boolean) => void;
   /** Where a box is drawn, relative to the board element; null when it is not on the board. */
-  screenRectOf: (sectionId: string) => Rect | null;
+  sectionSnapshot: (sectionId: string) => SectionSnapshot | null;
 }
 
 interface Props extends CardActions {
   sections: CanvasSection[];
+  filter: string;
+  searchQuery: string | null;
   /** Each section's tiles that pass the current filter, in display order. */
   tilesBySection: Map<string, CanvasTile[]>;
-  /** Tiles placed loose on the canvas that pass the current filter. */
-  looseTiles: CanvasTile[];
   focusId: string | null;
   renamingId: string | null;
   onFocus: (id: string | null) => void;
@@ -61,7 +70,7 @@ const DROP_SLACK = 40;
 
 type Gesture =
   | { type: 'pan'; sx: number; sy: number; cx: number; cy: number; moved: boolean }
-  | { type: 'card'; tile: CanvasTile; el: HTMLElement; sx: number; sy: number; gx: number; gy: number; moved: boolean }
+  | { type: 'card'; reduced: boolean; tile: CanvasTile; el: HTMLElement; sx: number; sy: number; gx: number; gy: number; moved: boolean }
   | { type: 'move'; id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean }
   | { type: 'resize'; id: string; sx: number; ow: number; moved: boolean };
 
@@ -101,6 +110,7 @@ const BoardCard = memo(function BoardCard({ tile, x, y, dragging, instant, raise
   return (
     <article
       data-tile-id={tile.id}
+      data-owner={tile.sectionId}
       role="link"
       tabIndex={0}
       aria-label={`Open ${tile.title}`}
@@ -112,12 +122,14 @@ const BoardCard = memo(function BoardCard({ tile, x, y, dragging, instant, raise
       }`}
       style={{
         zIndex: raised ? 30 : undefined,
-        left: x,
-        top: y,
+        left: 0,
+        top: 0,
         width: CARD_W,
         height: CARD_H,
-        transition: dragging || instant ? 'none' : 'left .2s ease, top .2s ease, box-shadow .15s ease',
-        transform: dragging ? 'rotate(1.5deg) scale(1.04)' : undefined,
+        transition: dragging || instant ? 'none' : 'transform .28s cubic-bezier(.2,.9,.3,1.1), box-shadow .18s ease',
+        transform: dragging
+          ? 'translate3d(var(--drag-x), var(--drag-y), 0) rotate(1.5deg) scale(1.035)'
+          : `translate3d(${x}px, ${y}px, 0)`,
         boxShadow: dragging ? '0 18px 40px rgba(15,23,42,.22)' : undefined,
       }}
     >
@@ -127,7 +139,7 @@ const BoardCard = memo(function BoardCard({ tile, x, y, dragging, instant, raise
 });
 
 const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, ref) {
-  const { sections, tilesBySection, looseTiles, focusId, renamingId, onFocus, onOpen, onMoveTile, onMoveSection, onResizeSection } =
+  const { sections, tilesBySection, focusId, renamingId, onFocus, onOpen, onMoveTile, onMoveSection, onResizeSection } =
     props;
 
   const { onToggleDone, onEdit, onDelete } = props;
@@ -135,27 +147,33 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
-  const zoomLabelRef = useRef<HTMLSpanElement>(null);
+  const zoomLabelRef = useRef<HTMLButtonElement>(null);
   const camRef = useRef<Camera>({ x: 0, y: 0, z: 1 });
-  /** True while the camera shows the framed board; panning or zooming by hand clears it. */
-  const fittedRef = useRef(true);
+  const framing = useRef<'default' | 'fit' | 'manual'>('default');
   const animRef = useRef(0);
   const gestureRef = useRef<Gesture | null>(null);
   /** The pointer that started the current gesture; other fingers are ignored until it ends. */
   const gesturePointerRef = useRef<number | null>(null);
-  const dragPosRef = useRef<Point>({ x: 0, y: 0 });
 
   const [drag, setDrag] = useState<DragState | null>(null);
   const [moving, setMoving] = useState<{ id: string; x: number; y: number } | null>(null);
   const [resizing, setResizing] = useState<{ id: string; cols: number } | null>(null);
+  const [arranged, setArranged] = useState(false);
   const [lost, setLost] = useState(false);
+
+  const displaySections = useMemo(() => {
+    if (!arranged) return sections;
+    const counts = new Map(sections.map(s => [s.id, tilesBySection.get(s.id)?.length ?? 0]));
+
+    return arrangeSections(sections, counts);
+  }, [arranged, sections, tilesBySection]);
 
   /** Every card and box position, including the gap a dragged card would drop into. */
   const layout = useMemo(() => {
     const cards: PlacedCard[] = [];
     const boxes: PlacedBox[] = [];
 
-    for (const original of sections) {
+    for (const original of displaySections) {
       let section = original;
 
       if (moving?.id === section.id) section = { ...section, x: moving.x, y: moving.y };
@@ -176,20 +194,13 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
       }
 
       const gapAtEnd = drag?.target === section.id && drag.index >= slot;
-      boxes.push({ section, rect: boxRect(section, slot + (gapAtEnd ? 1 : 0)), count: slot });
-    }
-
-    for (const tile of looseTiles) {
-      if (tile.id === drag?.id) cards.push({ tile, x: drag.x, y: drag.y, dragging: true });
-      else cards.push({ tile, x: tile.x ?? 0, y: tile.y ?? 0, dragging: false });
+      boxes.push({ section, rect: visibleBoxRect(section, slot + (gapAtEnd ? 1 : 0)), count: tilesBySection.get(section.id)?.length ?? 0 });
     }
 
     const rects = boxes.map(b => b.rect);
 
-    for (const c of cards) if (!c.dragging) rects.push({ x: c.x, y: c.y, w: CARD_W, h: CARD_H });
-
     return { cards, boxes, content: boundsOf(rects) };
-  }, [sections, tilesBySection, looseTiles, drag, moving, resizing]);
+  }, [displaySections, tilesBySection, drag, moving, resizing]);
 
   const layoutRef = useRef(layout);
 
@@ -200,14 +211,19 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
 
   const viewSize = () => ({ width: viewportRef.current?.clientWidth ?? 0, height: viewportRef.current?.clientHeight ?? 0 });
 
-  const fitTarget = useCallback((): Camera | null => {
+  const searching = !!props.searchQuery;
+
+  const fitTarget = useCallback((useDefault = false): Camera | null => {
     const { content } = layoutRef.current;
     const view = viewSize();
 
     if (!content || view.width < 50) return null;
 
-    return fitCamera(content, { width: view.width, height: view.height - BAR_SPACE }, FIT_PAD, 1);
-  }, []);
+    const area = { width: view.width, height: view.height - BAR_SPACE };
+    const filtering = props.filter !== 'all' || searching;
+
+    return useDefault ? defaultBoardCamera(content, area, filtering) : fitCamera(content, area, FIT_PAD, filtering ? 0.67 : 0.6);
+  }, [props.filter, searching]);
 
   /** Draw the camera: clamp it to the content, move the board, and decide whether to offer the way back. */
   const applyCam = useCallback(() => {
@@ -259,13 +275,13 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
   );
 
   const fit = useCallback(
-    (animate: boolean) => {
-      const target = fitTarget();
-      fittedRef.current = true;
+    (animate: boolean, mode: 'default' | 'fit' = 'fit') => {
+      const target = fitTarget(mode === 'default');
+      framing.current = mode;
 
       if (!target) return;
 
-      if (animate) animateTo(target);
+      if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) animateTo(target);
       else {
         cancelAnimationFrame(animRef.current);
         camRef.current = target;
@@ -278,7 +294,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
   const zoomBy = useCallback(
     (factor: number, at: Point) => {
       cancelAnimationFrame(animRef.current);
-      fittedRef.current = false;
+      framing.current = 'manual';
       const minZoom = Math.min(1, fitTarget()?.z ?? 1) * 0.75;
       camRef.current = zoomCamera(camRef.current, factor, at, minZoom, MAX_ZOOM);
       applyCam();
@@ -290,36 +306,65 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
     ref,
     () => ({
       fit,
-      screenRectOf: id => {
-        const el = worldRef.current?.querySelector(`[data-section-id="${CSS.escape(id)}"]`);
+      sectionSnapshot: id => {
+        const world = worldRef.current;
+        const el = world?.querySelector(`[data-section-id="${CSS.escape(id)}"]`);
         const root = rootRef.current?.getBoundingClientRect();
 
-        if (!el || !root) return null;
+        if (!world || !el || !root) return null;
         const r = el.getBoundingClientRect();
 
-        return { x: r.left - root.left, y: r.top - root.top, w: r.width, h: r.height };
+        const cards = new Map<string, DOMRect>();
+
+        for (const card of world.querySelectorAll<HTMLElement>(`[data-owner="${CSS.escape(id)}"]`)) {
+          const tileId = card.dataset.tileId;
+          const bounds = card.getBoundingClientRect();
+
+          if (tileId && bounds.right > root.left && bounds.left < root.right && bounds.bottom > root.top && bounds.top < root.bottom) {
+            cards.set(tileId, bounds);
+          }
+        }
+
+        return { box: { x: r.left - root.left, y: r.top - root.top, w: r.width, h: r.height }, cards };
       },
     }),
     [fit]
   );
 
+  // Capture the unfiltered camera before the results can clamp its position.
+  const beforeSearch = useRef<{ camera: Camera; framing: typeof framing.current } | null>(null);
+  const hasContent = layout.content !== null;
+  useLayoutEffect(() => {
+    if (props.searchQuery === null && beforeSearch.current) {
+      cancelAnimationFrame(animRef.current);
+      camRef.current = beforeSearch.current.camera;
+      framing.current = beforeSearch.current.framing;
+      beforeSearch.current = null;
+      applyCam();
+
+      return;
+    }
+
+    if (props.searchQuery !== null && !beforeSearch.current) {
+      beforeSearch.current = { camera: camRef.current, framing: framing.current };
+
+      return;
+    }
+
+    if (hasContent) fit(false, arranged || props.searchQuery ? 'fit' : 'default');
+  }, [hasContent, fit, arranged, props.searchQuery, applyCam]);
+
   // Re-clamp and re-check after every change to what is drawn.
   useLayoutEffect(() => {
     applyCam();
-  }, [layout, applyCam]);
-
-  // Frame the board the first time there is something on it.
-  const hasContent = layout.content !== null;
-  useLayoutEffect(() => {
-    if (hasContent && fittedRef.current) fit(false);
-  }, [hasContent, fit]);
+  }, [layout, applyCam, focusId]);
 
   // Keep a framed board framed when the window changes size; otherwise just keep it in bounds.
   useEffect(() => {
     const vp = viewportRef.current;
 
     if (!vp) return;
-    const observer = new ResizeObserver(() => (fittedRef.current ? fit(false) : applyCam()));
+    const observer = new ResizeObserver(() => (framing.current === 'manual' ? applyCam() : fit(false, framing.current)));
     observer.observe(vp);
 
     return () => observer.disconnect();
@@ -344,7 +389,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
         return;
       }
 
-      fittedRef.current = false;
+      framing.current = 'manual';
       camRef.current = { ...camRef.current, x: camRef.current.x - e.deltaX, y: camRef.current.y - e.deltaY };
       applyCam();
     };
@@ -379,21 +424,37 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
 
       if (!placed) return;
       const at = toCanvas(sx, sy);
-      gestureRef.current = { type: 'card', tile: placed.tile, el: cardEl, sx, sy, gx: at.x - placed.x, gy: at.y - placed.y, moved: false };
-      dragPosRef.current = { x: placed.x, y: placed.y };
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      gestureRef.current = { type: 'card', reduced, tile: placed.tile, el: cardEl, sx, sy, gx: at.x - placed.x, gy: at.y - placed.y, moved: false };
 
       return;
     }
 
-    const section = boxEl ? sections.find(s => s.id === boxEl.dataset.sectionId) : undefined;
+    const section = boxEl && !arranged ? sections.find(s => s.id === boxEl.dataset.sectionId) : undefined;
 
     if (section && handle === 'resize') {
-      gestureRef.current = { type: 'resize', id: section.id, sx, ow: boxWidth(section.cols), moved: false };
+      const ow = visibleBoxRect(section, tilesBySection.get(section.id)?.length ?? 0).w;
+      gestureRef.current = { type: 'resize', id: section.id, sx, ow, moved: false };
     } else if (section) {
       gestureRef.current = { type: 'move', id: section.id, sx, sy, ox: section.x, oy: section.y, moved: false };
     } else {
       gestureRef.current = { type: 'pan', sx, sy, cx: camRef.current.x, cy: camRef.current.y, moved: false };
     }
+  };
+
+  const dropAt = (at: Point, tile: CanvasTile) => {
+    // A preview row or extra drop space must never steal a neighbouring section's cards.
+    const { boxes } = layoutRef.current;
+
+    const box =
+      boxes.find(b => contains(visibleBoxRect(b.section, tilesBySection.get(b.section.id)?.length ?? 0), at)) ??
+      boxes.find(b => contains({ ...b.rect, h: b.rect.h + DROP_SLACK }, at));
+
+    const target = box?.section.id ?? null;
+    const count = target ? (tilesBySection.get(target)?.length ?? 0) - Number(target === tile.sectionId) : 0;
+    const index = box ? slotIndexAt(box.section, at, count) : 0;
+
+    return { target, index, slot: box ? slotPosition(box.section, index) : null };
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -410,27 +471,18 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
 
     switch (g.type) {
       case 'pan':
-        fittedRef.current = false;
+        framing.current = 'manual';
         viewportRef.current?.classList.add('cursor-grabbing');
         camRef.current = { ...camRef.current, x: g.cx + dx, y: g.cy + dy };
         applyCam();
         break;
       case 'card': {
         const at = toCanvas(e.clientX, e.clientY);
-        dragPosRef.current = { x: at.x - g.gx, y: at.y - g.gy };
-        g.el.style.left = `${dragPosRef.current.x}px`;
-        g.el.style.top = `${dragPosRef.current.y}px`;
-        // A preview row or extra drop space must never steal a neighbouring section's cards.
-        const { boxes } = layoutRef.current;
-
-        const box =
-          boxes.find(b => contains(boxRect(b.section, tilesBySection.get(b.section.id)?.length ?? 0), at)) ??
-          boxes.find(b => contains({ ...b.rect, h: b.rect.h + DROP_SLACK }, at));
-
-        const target = box?.section.id ?? null;
-        const count = target ? (tilesBySection.get(target)?.length ?? 0) - Number(target === g.tile.sectionId) : 0;
-        const index = box ? slotIndexAt(box.section, at, count) : 0;
-        const { x, y } = dragPosRef.current;
+        const { target, index, slot } = dropAt(at, g.tile);
+        const point = { x: at.x - g.gx, y: at.y - g.gy };
+        const { x, y } = slot && !g.reduced ? magneticPosition(point, slot, z) : point;
+        g.el.style.setProperty('--drag-x', `${x}px`);
+        g.el.style.setProperty('--drag-y', `${y}px`);
         setDrag(prev =>
           !first && prev && prev.target === target && prev.index === index ? prev : { id: g.tile.id, target, index, x, y }
         );
@@ -468,8 +520,12 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
 
     if (g.type === 'card') {
       if (!g.moved) onOpen(g.tile);
-      else if (drag?.target) onMoveTile(g.tile.id, { kind: 'section', sectionId: drag.target, index: drag.index });
-      else onMoveTile(g.tile.id, { kind: 'loose', point: dragPosRef.current });
+      else {
+        const { target, index } = dropAt(toCanvas(e.clientX, e.clientY), g.tile);
+
+        if (target) onMoveTile(g.tile.id, { sectionId: target, index });
+      }
+
       setDrag(null);
     } else if (g.type === 'move') {
       if (g.moved && moving) onMoveSection(g.id, { x: moving.x, y: moving.y });
@@ -517,9 +573,10 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
         }}
         onDoubleClick={onDoubleClick}
       >
-        <div ref={worldRef} className="absolute left-0 top-0 origin-top-left">
+        <div ref={worldRef} data-covered={focusId ? true : undefined} className="absolute left-0 top-0 origin-top-left">
           {layout.boxes.map(({ section, rect, count }) => {
             const target = drag?.target === section.id && section.id !== draggedFrom;
+            const gap = drag?.target === section.id ? slotPosition(section, drag.index) : null;
 
             return (
               <div
@@ -529,15 +586,23 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
                 style={{
                   zIndex: moving?.id === section.id ? 20 : undefined,
                   boxShadow: moving?.id === section.id ? '0 12px 36px rgba(15,23,42,.16)' : undefined,
+                  transform: target ? 'scale(1.015)' : undefined,
                   left: rect.x,
                   top: rect.y,
                   width: rect.w,
                   height: rect.h,
-                  transition: moving ? 'none' : 'width .2s ease, height .2s ease, background-color .2s, border-color .2s',
+                  transition: moving ? 'none' : 'transform .2s ease, width .2s ease, height .2s ease, background-color .2s, border-color .2s',
                 }}
               >
-                <div title="Drag to move · Double-click to open" className="flex cursor-grab items-center gap-2 pl-5 pr-3" style={{ height: BOX_HEAD }}>
-                  <GripHorizontal aria-hidden className="h-6 w-6 shrink-0 text-slate-400" />
+                {gap && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute rounded-2xl border-2 border-dashed border-slate-400 bg-slate-200/50"
+                    style={{ left: gap.x - section.x, top: gap.y - section.y, width: CARD_W, height: CARD_H }}
+                  />
+                )}
+                <div title={arranged ? 'Double-click to open' : 'Drag to move · Double-click to open'} className="flex cursor-grab items-center gap-2 pl-5 pr-3" style={{ height: BOX_HEAD }}>
+                  {!arranged && <GripHorizontal aria-hidden className="h-6 w-6 shrink-0 text-slate-400" />}
                   {renamingId === section.id ? (
                     <input
                       autoFocus
@@ -582,7 +647,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
                     <Maximize2 className="h-[18px] w-[18px]" />
                   </button>
                 </div>
-                {count === 0 && !target && (
+                {count === 0 && !gap && (
                   <p
                     className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 text-xs text-slate-400"
                     style={{ top: BOX_HEAD }}
@@ -591,6 +656,7 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
                   </p>
                 )}
                 <div
+                  hidden={arranged}
                   data-drag="resize"
                   title="Drag to change columns"
                   className="absolute -right-1.5 top-1/2 h-10 w-3 -translate-y-1/2 cursor-ew-resize rounded-full opacity-0 hover:bg-indigo-300 hover:opacity-100"
@@ -627,28 +693,32 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
         </button>
       )}
 
-      {/* Above the section page too, so its tabs switch sections from there. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-40 flex justify-center px-4">
-        <div className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white/95 p-1 pop-shadow backdrop-blur">
-          {[{ id: null, name: 'Whole board' }, ...sections].map(s => {
-            const active = (focusId ?? null) === s.id;
-
-            return (
-              <button
-                key={s.id ?? 'all'}
-                type="button"
-                onClick={() => (s.id === null && !focusId ? fit(true) : onFocus(s.id))}
-                aria-pressed={active}
-                className={`whitespace-nowrap rounded-[10px] px-2.5 py-1 text-xs ${
-                  active ? 'bg-slate-100 font-semibold text-slate-900' : 'font-medium text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                {s.name}
-              </button>
-            );
-          })}
+      {/* Keep section navigation available above an open section page. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-40 flex justify-center px-4" hidden={!hasContent}>
+        <div className="pointer-events-auto flex max-w-full items-center gap-1 rounded-2xl border border-slate-200 bg-white/95 p-1 pop-shadow backdrop-blur">
+          <select
+            aria-label="View canvas section"
+            value={focusId ?? ''}
+            onChange={e => onFocus(e.target.value || null)}
+            className="h-8 w-40 min-w-0 truncate rounded-[10px] border-0 bg-slate-100 pl-3 text-xs font-semibold text-slate-900 hover:bg-slate-200 focus-visible:ring-2 focus-visible:ring-indigo-400"
+          >
+            <option value="">Whole board</option>
+            {sections.map(section => (
+              <option key={section.id} value={section.id}>{section.name}</option>
+            ))}
+          </select>
           {!focusId && (
             <>
+              <button
+                type="button"
+                aria-pressed={arranged}
+                title={arranged ? 'Restore saved layout' : 'Auto-arrange without changing saved positions'}
+                onClick={() => transitionBoard(() => setArranged(value => !value))}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 aria-pressed:bg-slate-900 aria-pressed:text-white"
+              >
+                <Grid2X2 className="size-3.5" />
+                {arranged ? 'Restore layout' : 'Auto-arrange'}
+              </button>
               <span className="mx-1 h-5 w-px shrink-0 bg-slate-200" />
               <button
                 type="button"
@@ -658,7 +728,14 @@ const CanvasBoard = forwardRef<BoardHandle, Props>(function CanvasBoard(props, r
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
-              <span ref={zoomLabelRef} className="w-10 shrink-0 text-center font-mono text-[11px] tabular-nums text-slate-500" />
+              <button
+                ref={zoomLabelRef}
+                type="button"
+                onClick={() => fit(true)}
+                aria-label="Fit whole board"
+                title="Fit whole board"
+                className="h-8 w-11 shrink-0 rounded-lg text-center font-mono text-[11px] tabular-nums text-slate-600 hover:bg-slate-100"
+              />
               <button
                 type="button"
                 onClick={() => zoomAtCentre(1.2)}

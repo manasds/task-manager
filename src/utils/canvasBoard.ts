@@ -49,6 +49,15 @@ export function boxRect(section: CanvasSection, count: number): Rect {
   return { x: section.x, y: section.y, w: boxWidth(section.cols), h: boxHeight(section.cols, count) };
 }
 
+/** Keep room for future cards in saved placement, but draw only occupied columns. */
+export function visibleBoxRect(section: CanvasSection, count: number): Rect {
+  const rect = boxRect(section, count);
+
+  if (count > 0 && count < section.cols) rect.w = boxWidth(count);
+
+  return rect;
+}
+
 /** Top-left of the card in grid slot `index` of a box. */
 export function slotPosition(section: CanvasSection, index: number): Point {
   return {
@@ -104,7 +113,32 @@ export function boundsOf(rects: Rect[]): Rect | null {
 export function fitCamera(rect: Rect, view: Viewport, pad: number, maxZoom: number): Camera {
   const z = Math.min(maxZoom, Math.max(0.1, Math.min((view.width - 2 * pad) / rect.w, (view.height - 2 * pad) / rect.h)));
 
+  return centeredCamera(rect, view, z);
+}
+
+function centeredCamera(rect: Rect, view: Viewport, z: number): Camera {
   return { z, x: (view.width - rect.w * z) / 2 - rect.x * z, y: (view.height - rect.h * z) / 2 - rect.y * z };
+}
+
+/** The initial scale depends on the filter, independently of how many sections match. */
+export function defaultBoardCamera(content: Rect, view: Viewport, filtering: boolean): Camera {
+  return centeredCamera(content, view, filtering ? 0.67 : 0.6);
+}
+
+/** Start beside the most recent section and skip any boxes crossing that row. */
+export function newSectionSpot(occupied: Rect[], cols: number): Point {
+  const last = occupied.at(-1);
+
+  if (!last) return { x: 0, y: 0 };
+  const gap = 60;
+  const candidate = { x: last.x + last.w + gap, y: last.y, w: boxWidth(cols), h: boxHeight(cols, 0) };
+
+  // Moving right can only encounter boxes farther along the row.
+  for (const box of [...occupied].sort((a, b) => a.x - b.x)) {
+    if (overlaps(candidate, box, gap)) candidate.x = box.x + box.w + gap;
+  }
+
+  return { x: candidate.x, y: candidate.y };
 }
 
 /** Find the closest clear position using the edges of neighbouring sections. */
@@ -161,31 +195,45 @@ export function isOnScreen(rect: Rect, cam: Camera, view: Viewport): boolean {
   );
 }
 
-/** Space kept between a loose card and anything else. */
-const LOOSE_MARGIN = 12;
+/** Pull towards a valid slot near its centre without changing the pointer used for hit testing. */
+export function magneticPosition(point: Point, slot: Point, zoom: number): Point {
+  const dx = slot.x - point.x;
+  const dy = slot.y - point.y;
+  const distance = Math.hypot(dx, dy) * zoom;
+  const pull = Math.max(0, 1 - distance / 88) ** 2;
 
-/**
- * The nearest top-left to `wanted` where a loose card touches none of `blocks`,
- * searched outward in rings so a drop lands as close to where it was let go as it can.
- */
-export function freeSpot(wanted: Point, blocks: Rect[]): Point {
-  const free = (p: Point) => !blocks.some(b => overlaps({ x: p.x, y: p.y, w: CARD_W, h: CARD_H }, b, LOOSE_MARGIN));
+  return { x: point.x + dx * pull, y: point.y + dy * pull };
+}
 
-  if (free(wanted)) return wanted;
+/** A temporary reading layout. Keep section order and use the tallest box to start the next row. */
+export function arrangeSections(sections: CanvasSection[], counts: ReadonlyMap<string, number>): CanvasSection[] {
+  const gap = 32;
 
-  for (let r = 24; r < 6000; r += 24) {
-    let best: Point | null = null;
+  const sizes = sections.map(section => {
+    const count = counts.get(section.id) ?? 0;
+    const cols = Math.min(section.cols, Math.max(1, count));
 
-    for (let a = 0; a < 360; a += 15) {
-      const p = { x: wanted.x + r * Math.cos((a * Math.PI) / 180), y: wanted.y + r * Math.sin((a * Math.PI) / 180) };
+    return { cols, w: boxWidth(cols), h: boxHeight(cols, count) };
+  });
 
-      if (free(p) && (!best || Math.hypot(p.x - wanted.x, p.y - wanted.y) < Math.hypot(best.x - wanted.x, best.y - wanted.y))) {
-        best = p;
-      }
+  const area = sizes.reduce((sum, size) => sum + (size.w + gap) * (size.h + gap), 0);
+  const rowWidth = Math.max(...sizes.map(size => size.w), Math.sqrt(area * 1.6));
+  let x = 0;
+  let y = 0;
+  let bottom = 0;
+
+  return sections.map((section, index) => {
+    const { cols, w, h } = sizes[index];
+
+    if (x && x + w > rowWidth) {
+      x = 0;
+      y = bottom + gap;
     }
 
-    if (best) return best;
-  }
+    const placed = { ...section, x, y, cols };
+    bottom = Math.max(bottom, y + h);
+    x += w + gap;
 
-  return wanted;
+    return placed;
+  });
 }

@@ -5,18 +5,23 @@ import {
   BOX_HEAD,
   CARD_H,
   CARD_W,
+  arrangeSections,
   boundsOf,
+  boxRect,
   boxHeight,
   boxWidth,
   clampCamera,
   colsForWidth,
+  defaultBoardCamera,
   fitCamera,
-  freeSpot,
   isOnScreen,
+  magneticPosition,
+  newSectionSpot,
   overlaps,
   sectionSpot,
   slotIndexAt,
   slotPosition,
+  visibleBoxRect,
   zoomCamera,
 } from './canvasBoard';
 
@@ -29,6 +34,32 @@ test('box size follows its columns and cards', () => {
   assert.ok(boxHeight(2, 0) > BOX_HEAD);
   assert.equal(boxHeight(2, 1), boxHeight(2, 2));
   assert.ok(boxHeight(2, 3) > boxHeight(2, 2));
+});
+
+test('the regular board shrinks to occupied columns and expands as cards arrive', () => {
+  const wide = { ...section, cols: 4 };
+  assert.equal(visibleBoxRect(section, 1).w, boxWidth(1));
+  assert.equal(visibleBoxRect(wide, 2).w, boxWidth(2));
+  assert.deepEqual(visibleBoxRect(wide, 5), boxRect(wide, 5));
+  assert.deepEqual(visibleBoxRect(section, 0), boxRect(section, 0));
+  assert.equal(boxRect(section, 1).w, boxWidth(2));
+});
+
+test('new sections start beside the last section, even on a wide board', () => {
+  assert.deepEqual(newSectionSpot([], 2), { x: 0, y: 0 });
+  const last = boxRect({ ...section, x: 2000 }, 3);
+  assert.deepEqual(newSectionSpot([boxRect(section, 1), last], 2), { x: last.x + last.w + 60, y: last.y });
+});
+
+test('new sections skip staggered neighbours and tall boxes in any order', () => {
+  const last = boxRect(section, 1);
+  const tall = boxRect({ ...section, x: 700, y: -500 }, 8);
+  const offset = boxRect({ ...section, x: 1300, y: 100 }, 1);
+  const below = boxRect({ ...section, x: 1900, y: 900 }, 1);
+  const occupied = [offset, below, tall, last];
+  const spot = newSectionSpot(occupied, 2);
+  assert.deepEqual(spot, { x: offset.x + offset.w + 60, y: last.y });
+  assert.ok(occupied.every(box => !overlaps(boxRect({ ...section, ...spot }, 0), box, 60)));
 });
 
 test('slots and the slot under a point agree', () => {
@@ -73,15 +104,6 @@ test('isOnScreen', () => {
   assert.ok(!isOnScreen({ x: 0, y: 0, w: 10, h: 10 }, { x: 900, y: 0, z: 1 }, view));
 });
 
-test('freeSpot moves a card off anything it would cover', () => {
-  const blocks = [{ x: 0, y: 0, w: CARD_W, h: CARD_H }];
-  const spot = freeSpot({ x: 20, y: 20 }, blocks);
-
-  assert.ok(!overlaps({ ...spot, w: CARD_W, h: CARD_H }, blocks[0]));
-  assert.ok(Math.hypot(spot.x - 20, spot.y - 20) < 400);
-  assert.deepEqual(freeSpot({ x: 1000, y: 1000 }, blocks), { x: 1000, y: 1000 });
-});
-
 test('boundsOf', () => {
   assert.equal(boundsOf([]), null);
   assert.deepEqual(boundsOf([{ x: 0, y: 0, w: 10, h: 10 }, { x: 20, y: -5, w: 5, h: 5 }]), { x: 0, y: -5, w: 25, h: 15 });
@@ -92,4 +114,44 @@ test('a section clears nearby boxes without shifting an already clear drop', () 
   const others = [box, { ...box, x: 230 }];
   assert.deepEqual(sectionSpot({ ...box, x: 90 }, others), { x: 112, y: 0 });
   assert.deepEqual(sectionSpot({ ...box, x: 115 }, others), { x: 115, y: 0 });
+});
+
+test('default zoom is 60% on All and 67% on filtered boards regardless of result size', () => {
+  const view = { width: 1280, height: 720 };
+
+  for (const w of [CARD_W, boxWidth(2), 3200]) {
+    const rect = { x: 800, y: 450, w, h: 500 };
+    const filtered = defaultBoardCamera(rect, view, true);
+    assert.equal(defaultBoardCamera(rect, view, false).z, 0.6);
+    assert.equal(filtered.z, 0.67);
+    assert.ok(Math.abs(filtered.x + (rect.x + w / 2) * filtered.z - view.width / 2) < 1e-6);
+  }
+});
+
+test('auto-arrange packs mixed heights without mutating saved positions or column counts', () => {
+  const counts = new Map([['a', 1], ['b', 12], ['c', 4], ['d', 0], ['e', 6]]);
+  const source = Array.from(counts.keys(), id => ({ ...section, id }));
+  const before = structuredClone(source);
+  const arranged = arrangeSections(source, counts);
+  const rects = arranged.map(s => boxRect(s, counts.get(s.id) ?? 0));
+
+  assert.deepEqual(source, before);
+  assert.deepEqual(arranged.map(s => s.id), [...counts.keys()]);
+  assert.equal(arranged[0].cols, 1);
+  assert.deepEqual(arrangeSections(arranged, counts), arranged);
+  assert.deepEqual(arrangeSections([], counts), []);
+
+  for (const [index, rect] of rects.entries()) {
+    assert.ok(!rects.slice(index + 1).some(other => overlaps(rect, other, 32)));
+  }
+});
+
+test('magnetic pull is local, zoom independent in screen pixels and never overshoots', () => {
+  const target = { x: 0, y: 10 };
+  const near = magneticPosition({ x: 20, y: 10 }, target, 1);
+  assert.ok(near.x > 0 && near.x < 20);
+  assert.equal(near.y, 10);
+  assert.equal(magneticPosition({ x: 40, y: 10 }, target, 0.5).x, near.x * 2);
+  assert.deepEqual(magneticPosition(target, target, 1), target);
+  assert.deepEqual(magneticPosition({ x: 100, y: 10 }, target, 1), { x: 100, y: 10 });
 });

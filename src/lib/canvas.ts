@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { pool } from './db';
 import { LimitError, MAX_CANVAS_SECTIONS_PER_USER, MAX_CANVAS_TILES_PER_USER } from './limits';
@@ -84,6 +85,41 @@ export async function saveTile(userId: string, tile: CanvasTile, db: Pick<PoolCl
     throw new LimitError(
       `Your canvas is at its limit of ${MAX_CANVAS_TILES_PER_USER.toLocaleString('en-US')} links. Delete some to add more.`
     );
+  }
+}
+
+// Serialize with section deletion so a stale drag cannot recreate an orphaned tile.
+export async function saveBoardTile(userId: string, tile: CanvasTile): Promise<CanvasTile | null> {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [userId]);
+    const sections = await listSections(userId, client);
+    let home = tile.sectionId ? sections.find(s => s.id === tile.sectionId) : sections[0];
+
+    if (!home && tile.sectionId) {
+      await client.query('ROLLBACK');
+
+      return null;
+    }
+
+    // Legacy local imports have no section. Give them a home even on an empty board.
+    if (!home) {
+      home = { id: randomUUID(), name: 'Links', x: 0, y: 0, cols: 3, createdAt: new Date().toISOString() };
+      await saveSection(userId, home, client);
+    }
+
+    const saved = { ...tile, sectionId: home.id, x: null, y: null };
+    await saveTile(userId, saved, client);
+    await client.query('COMMIT');
+
+    return saved;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
   }
 }
 

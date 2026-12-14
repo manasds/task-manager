@@ -152,6 +152,20 @@ describe('postgres per-account caps', () => {
     assert.equal(edit.applied.length, 1);
   });
 
+  it('places old bookmarks in a section and rejects moves to missing sections', async (t) => {
+    const userId = await testUser(t);
+
+    if (!userId) return;
+    const { saveBoardTile, listSections, listTiles } = await import('./canvas');
+    const placed = await saveBoardTile(userId, { ...tile('old'), sectionId: null, x: 24, y: 52 });
+    const [home] = await listSections(userId);
+    assert.equal(placed?.sectionId, home.id);
+    assert.equal(placed?.x, null);
+    assert.equal(placed?.y, null);
+    assert.equal(await saveBoardTile(userId, { ...tile('old'), sectionId: 'missing' }), null);
+    assert.equal((await listTiles(userId))[0].sectionId, home.id);
+  });
+
   it('refuses a new tile or section past the canvas caps, but still saves edits', async (t) => {
     const userId = await testUser(t);
 

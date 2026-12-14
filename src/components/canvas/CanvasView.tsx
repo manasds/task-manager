@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useIsPhone } from '@/hooks/useIsPhone';
-import { ArrowLeft, ChevronRight, Plus, SquareDashed } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Plus, Search, SquareDashed } from 'lucide-react';
 import {
   ApiError,
   deleteCanvasSection,
@@ -15,13 +15,16 @@ import {
 } from '@/api/client';
 import { signInWithGoogle } from '@/auth/client';
 import { canvasKindSchema, type CanvasKind, type CanvasSection, type CanvasTile } from '@/types/canvas';
-import { detectKind, getDomain, getYouTubeId, positionBetween } from '@/utils/canvas';
-import { boundsOf, boxRect, CARD_H, CARD_W, freeSpot, sectionSpot, type Point, type Rect } from '@/utils/canvasBoard';
-import CanvasBoard, { type BoardHandle, type TileDrop } from './CanvasBoard';
+import { detectKind, getDomain, getYouTubeId, positionBetween, searchCanvas } from '@/utils/canvas';
+import { boxRect, newSectionSpot, sectionSpot } from '@/utils/canvasBoard';
+import { transitionBoard } from './boardMotion';
+import CanvasSearch from './CanvasSearch';
+import CanvasSkeleton from './CanvasSkeleton';
+import CanvasBoard, { type BoardHandle, type SectionSnapshot, type TileDrop } from './CanvasBoard';
 import { SignInButton } from '../SignInButton';
 import { canvasSamples } from './samples';
 import { KIND_META, LinkCard } from './LinkCard';
-import PhoneCanvas, { UNSORTED } from './PhoneCanvas';
+import PhoneCanvas from './PhoneCanvas';
 import SectionPage from './SectionPage';
 
 type Filter = 'all' | 'watching' | 'reading' | 'done';
@@ -39,9 +42,6 @@ const inputClass =
 /** Previews looked up for older links per visit; Microlink's free tier allows about 50 a day. */
 const BACKFILL_PER_VISIT = 5;
 const UNDO_MS = 6000;
-
-/** A row of boxes wraps to a new row past this width, so the whole board stays readable. */
-const ROW_WIDTH = 1500;
 
 function matches(tile: CanvasTile, filter: Filter): boolean {
   switch (filter) {
@@ -98,53 +98,6 @@ function sectionCounts(tiles: CanvasTile[]): Map<string, number> {
   return counts;
 }
 
-/** Everything a loose card must keep clear of: every box at its full size, and the other loose cards. */
-function blockers(tiles: CanvasTile[], sections: CanvasSection[], except: string): Rect[] {
-  const counts = sectionCounts(tiles);
-  const rects = sections.map(s => boxRect(s, counts.get(s.id) ?? 0));
-
-  for (const t of tiles) {
-    if (t.id !== except && !t.sectionId && t.x !== null && t.y !== null) rects.push({ x: t.x, y: t.y, w: CARD_W, h: CARD_H });
-  }
-
-  return rects;
-}
-
-/** Push loose cards that a box now covers to the nearest free spot. Returns the new list and the cards that moved. */
-interface Settled {
-  tiles: CanvasTile[];
-  moved: CanvasTile[];
-}
-
-function settleLoose(tiles: CanvasTile[], sections: CanvasSection[]): Settled {
-  const counts = sectionCounts(tiles);
-  const sectionRects = sections.map(s => boxRect(s, counts.get(s.id) ?? 0));
-  let next: CanvasTile[] | null = null;
-  const moved: CanvasTile[] = [];
-
-  for (let i = 0; i < tiles.length; i++) {
-    const t = (next ?? tiles)[i];
-
-    if (t.sectionId || t.x === null || t.y === null) continue;
-    const current = next ?? tiles;
-    const rects = [...sectionRects];
-
-    for (const o of current) {
-      if (o.id !== t.id && !o.sectionId && o.x !== null && o.y !== null) rects.push({ x: o.x, y: o.y, w: CARD_W, h: CARD_H });
-    }
-
-    const spot = freeSpot({ x: t.x, y: t.y }, rects);
-
-    if (spot.x === t.x && spot.y === t.y) continue;
-    const updated = { ...t, x: spot.x, y: spot.y };
-    moved.push(updated);
-    next ??= [...tiles];
-    next[i] = updated;
-  }
-
-  return { tiles: next ?? tiles, moved };
-}
-
 /** Put a section back where it was in the list, so its tab returns to the same spot. */
 function restoreAt(sections: CanvasSection[], section: CanvasSection, index: number): CanvasSection[] {
   const next = [...sections];
@@ -153,23 +106,10 @@ function restoreAt(sections: CanvasSection[], section: CanvasSection, index: num
   return next;
 }
 
-/** Where a new box goes: right of the last row, or under the board once that row is wide. */
-function nextBoxSpot(tiles: CanvasTile[], sections: CanvasSection[]): Point {
-  const last = sections.at(-1);
-  const groups = groupBySection(tiles);
-  const all = boundsOf(sections.map(s => boxRect(s, groups.get(s.id)?.length ?? 0)));
-
-  if (!last || !all) return { x: 0, y: 0 };
-  const row = boundsOf(sections.flatMap(s => (Math.abs(s.y - last.y) < 1 ? [boxRect(s, groups.get(s.id)?.length ?? 0)] : [])));
-  const rowRight = row ? row.x + row.w : all.x + all.w;
-
-  return rowRight - all.x > ROW_WIDTH ? { x: all.x, y: all.y + all.h + 60 } : { x: rowRight + 60, y: last.y };
-}
-
 interface PageState {
   id: string;
-  from: Rect | null;
-  closingTo: Rect | 'fade' | null;
+  from: SectionSnapshot | null;
+  closingTo: SectionSnapshot | 'fade' | null;
 }
 
 interface Toast {
@@ -183,6 +123,10 @@ export default function CanvasView() {
   const [load, setLoad] = useState<'loading' | 'ready' | 'signed-out' | 'failed'>('loading');
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
+  const [search, setSearch] = useState<{ filter: Filter; sectionId: string | null } | null>(null);
+  const [query, setQuery] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [page, setPage] = useState<PageState | null>(null);
   const [editing, setEditing] = useState<CanvasTile | null>(null);
@@ -194,7 +138,7 @@ export default function CanvasView() {
   const [kind, setKind] = useState<CanvasKind>('other');
   const [addTo, setAddTo] = useState('');
   const isPhone = useIsPhone();
-  /** The section open in the phone view: a section id, UNSORTED, or null for the list. */
+  /** The section open in the phone view: a section id or null for the list. */
   const [phoneOpen, setPhoneOpen] = useState<string | null>(null);
 
   const boardRef = useRef<BoardHandle>(null);
@@ -212,6 +156,8 @@ export default function CanvasView() {
 
   /** Replace what is on screen with the server's copy. False when that is not possible. */
   const reload = useCallback(async (): Promise<boolean> => {
+    setLoad(current => (current === 'failed' ? 'loading' : current));
+
     try {
       const saved = await fetchCanvas();
 
@@ -314,11 +260,12 @@ export default function CanvasView() {
     if (load !== 'ready' || placedRef.current) return;
     placedRef.current = true;
     const ids = new Set(sections.map(s => s.id));
-    const unplaced = tiles.filter(t => (t.sectionId ? !ids.has(t.sectionId) : t.x === null || t.y === null));
+    const unplaced = tiles.filter(t => !t.sectionId || !ids.has(t.sectionId));
 
     if (unplaced.length === 0) return;
     const home: CanvasSection = sections[0] ?? { id: newId(), name: 'Links', x: 0, y: 0, cols: 3, createdAt: new Date().toISOString() };
-    const moving = new Map(unplaced.map(t => [t.id, { ...t, sectionId: home.id, x: null, y: null }]));
+    const last = tiles.reduce((max, t) => t.sectionId === home.id ? Math.max(max, t.position) : max, 0);
+    const moving = new Map(unplaced.map((t, i) => [t.id, { ...t, sectionId: home.id, position: last + i + 1, x: null, y: null }]));
     const nextSections = sections[0] ? sections : [home];
     // A one-off repair of what the server sent, made once after the first load.
     // eslint-disable-next-line react/set-state-in-effect
@@ -360,12 +307,78 @@ export default function CanvasView() {
     })();
   }, [load, tiles, commit]);
 
-  const visible = useMemo(() => tiles.filter(t => matches(t, filter)), [tiles, filter]);
+  const visible = useMemo(
+    () => searchCanvas(tiles.filter(t => matches(t, filter)), sections, query),
+    [tiles, filter, sections, query]
+  );
+
   const tilesBySection = useMemo(() => groupBySection(visible), [visible]);
-  const looseTiles = useMemo(() => visible.filter(t => !t.sectionId && t.x !== null && t.y !== null), [visible]);
+  const filtering = filter !== 'all' || !!query;
+
+  const visibleSections = useMemo(
+    () => filtering ? sections.filter(section => tilesBySection.has(section.id)) : sections,
+    [filtering, sections, tilesBySection]
+  );
+
+  // A filter can remove the open section, including when its last match is marked done.
+  if (filtering && page && !tilesBySection.has(page.id)) setPage(null);
+
+  if (filtering && phoneOpen && !tilesBySection.has(phoneOpen)) {
+    setPhoneOpen(null);
+  }
 
   const focusId = page && !page.closingTo ? page.id : null;
   const pageSection = page ? sections.find(s => s.id === page.id) : undefined;
+
+  const openSearch = useCallback(() => {
+    if (search) {
+      searchInput.current?.select();
+
+      return;
+    }
+
+    setSearch({ filter, sectionId: isPhone ? phoneOpen : focusId });
+    setPage(null);
+    setPhoneOpen(null);
+  }, [search, filter, isPhone, phoneOpen, focusId]);
+
+  const closeSearch = useCallback(() => {
+    if (!search) return;
+    const id = sections.some(s => s.id === search.sectionId) ? search.sectionId : null;
+    setFilter(search.filter);
+    setSearch(null);
+    setQuery('');
+    setPage(!isPhone && id ? { id, from: null, closingTo: null } : null);
+    setPhoneOpen(isPhone ? id : null);
+    requestAnimationFrame(() => searchButton.current?.focus());
+  }, [search, sections, isPhone]);
+
+  useEffect(() => {
+    if (load !== 'ready' || editing || adding || renamingId) return;
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.isComposing) return;
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        openSearch();
+      } else if (search && event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        closeSearch();
+      }
+    };
+
+    window.addEventListener('keydown', onKey, true);
+
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [load, editing, adding, renamingId, search, openSearch, closeSearch]);
+
+  const changeQuery = useCallback((value: string) => {
+    setQuery(value);
+    setPage(null);
+    setPhoneOpen(null);
+  }, []);
 
   const showToast = (text: string, undo: () => void) => {
     clearTimeout(toastTimer.current);
@@ -380,12 +393,12 @@ export default function CanvasView() {
       return;
     }
 
-    setPage({ id, from: boardRef.current?.screenRectOf(id) ?? null, closingTo: null });
+    setPage({ id, from: boardRef.current?.sectionSnapshot(id) ?? null, closingTo: null });
   };
 
   const closePage = () => {
     if (!page || page.closingTo) return;
-    setPage({ ...page, closingTo: boardRef.current?.screenRectOf(page.id) ?? 'fade' });
+    setPage({ ...page, closingTo: boardRef.current?.sectionSnapshot(page.id) ?? 'fade' });
   };
 
   const onPageClosed = useCallback(() => setPage(null), []);
@@ -425,28 +438,11 @@ export default function CanvasView() {
   const moveTile = (id: string, drop: TileDrop) => {
     const tile = tiles.find(t => t.id === id);
 
-    if (!tile) return;
-    let next: CanvasTile;
-
-    if (drop.kind === 'section') {
-      const shown = (tilesBySection.get(drop.sectionId) ?? []).filter(t => t.id !== id);
-      const position = positionBetween(shown[drop.index - 1]?.position, shown[drop.index]?.position);
-      next = { ...tile, sectionId: drop.sectionId, x: null, y: null, position };
-    } else {
-      const spot = freeSpot(drop.point, blockers(tiles, sections, id));
-      next = { ...tile, sectionId: null, x: spot.x, y: spot.y };
-    }
-
-    const settled = settleLoose(
-      tiles.map(t => (t.id === id ? next : t)),
-      sections
-    );
-
-    commit(settled.tiles, sections, async () => {
-      await saveCanvasTile(next);
-
-      for (const t of settled.moved) await saveCanvasTile(t);
-    });
+    if (!tile || !sections.some(s => s.id === drop.sectionId)) return;
+    const shown = (tilesBySection.get(drop.sectionId) ?? []).filter(t => t.id !== id);
+    const position = positionBetween(shown[drop.index - 1]?.position, shown[drop.index]?.position);
+    const next = { ...tile, sectionId: drop.sectionId, x: null, y: null, position };
+    commit(tiles.map(t => (t.id === id ? next : t)), sections, () => saveCanvasTile(next));
   };
 
   const changeSection = (id: string, change: Partial<Pick<CanvasSection, 'x' | 'y' | 'cols' | 'name'>>) => {
@@ -462,12 +458,7 @@ export default function CanvasView() {
     }
 
     const nextSections = sections.map(s => (s.id === id ? next : s));
-    const settled = settleLoose(tiles, nextSections);
-    commit(settled.tiles, nextSections, async () => {
-      await saveCanvasSection(next);
-
-      for (const t of settled.moved) await saveCanvasTile(t);
-    });
+    commit(tiles, nextSections, () => saveCanvasSection(next));
   };
 
   const rename = (id: string, name: string | null) => {
@@ -480,17 +471,18 @@ export default function CanvasView() {
   };
 
   const addSection = () => {
-    const spot = nextBoxSpot(tiles, sections);
-    const section: CanvasSection = { id: newId(), name: 'Untitled', x: spot.x, y: spot.y, cols: 2, createdAt: new Date().toISOString() };
+    setSearch(null);
+    setQuery('');
+    setFilter('all');
+    const counts = sectionCounts(tiles);
+    const occupied = sections.map(s => boxRect(s, counts.get(s.id) ?? 0));
+    const cols = 2;
+    const spot = newSectionSpot(occupied, cols);
+    const section: CanvasSection = { id: newId(), name: 'Untitled', ...spot, cols, createdAt: new Date().toISOString() };
     const nextSections = [...sections, section];
-    const settled = settleLoose(tiles, nextSections);
 
     if (page) setPage(null);
-    commit(settled.tiles, nextSections, async () => {
-      await saveCanvasSection(section);
-
-      for (const t of settled.moved) await saveCanvasTile(t);
-    });
+    commit(tiles, nextSections, () => saveCanvasSection(section));
     setRenamingId(section.id);
 
     // On a phone, open the new section so its name can be typed straight away.
@@ -524,17 +516,16 @@ export default function CanvasView() {
   };
 
   const reorderInPage = (id: string, index: number) => {
-    if (page) moveTile(id, { kind: 'section', sectionId: page.id, index });
+    if (page) moveTile(id, { sectionId: page.id, index });
   };
 
   const moveToSection = (tile: CanvasTile, sectionId: string) => {
     const shown = (tilesBySection.get(sectionId) ?? []).filter(t => t.id !== tile.id);
-    moveTile(tile.id, { kind: 'section', sectionId, index: shown.length });
+    moveTile(tile.id, { sectionId, index: shown.length });
   };
 
   const openAdd = () => {
-    const phoneSection = phoneOpen && phoneOpen !== UNSORTED ? phoneOpen : null;
-    setAddTo((isPhone ? phoneSection : focusId) ?? sections[0]?.id ?? '');
+    setAddTo((isPhone ? phoneOpen : focusId) ?? sections[0]?.id ?? '');
     setAdding(true);
   };
 
@@ -585,13 +576,12 @@ export default function CanvasView() {
       image: null,
     };
 
-    const settled = settleLoose([...tiles, tile], nextSections);
+    if (!matches(tile, filter)) setFilter('all');
+
     const target = section;
-    commit(settled.tiles, nextSections, async () => {
+    commit([...tiles, tile], nextSections, async () => {
       if (newSection) await saveCanvasSection(target);
       await saveCanvasTile(tile);
-
-      for (const t of settled.moved) await saveCanvasTile(t);
     });
     resetAdd();
 
@@ -634,12 +624,27 @@ export default function CanvasView() {
   };
 
   const pageTiles = pageSection ? (tilesBySection.get(pageSection.id) ?? []) : [];
-  const phoneTiles = phoneOpen === UNSORTED ? looseTiles : phoneOpen ? (tilesBySection.get(phoneOpen) ?? []) : null;
-  const count = isPhone ? (phoneTiles?.length ?? tiles.length) : focusId ? pageTiles.length : tiles.length;
+  const phoneTiles = phoneOpen ? (tilesBySection.get(phoneOpen) ?? []) : null;
+  const count = isPhone ? (phoneTiles?.length ?? visible.length) : focusId ? pageTiles.length : visible.length;
 
   const inSection = load === 'ready' && (isPhone ? phoneOpen !== null : Boolean(page));
   const returnToCanvas = () => (isPhone ? setPhoneOpen(null) : page ? closePage() : boardRef.current?.fit(true));
   const backClass = 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900';
+
+  const selectFilter = (next: Filter) => {
+    if (next === filter) return;
+
+    transitionBoard(() => setFilter(next));
+  };
+
+  const noResults = filtering && visible.length === 0 && (
+    <div role="status" className="flex flex-col items-center gap-2 py-8 text-sm text-slate-600">
+      {query ? 'No links match your search.' : 'No links match this filter.'}
+      <button type="button" onClick={query ? closeSearch : () => selectFilter('all')} className="btn-paper rounded-xl px-3 py-2 text-xs font-medium">
+        {query ? 'Close search' : 'Show all links'}
+      </button>
+    </div>
+  );
 
   const filterPills = (
     <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter links">
@@ -647,7 +652,7 @@ export default function CanvasView() {
         <button
           key={f.id}
           type="button"
-          onClick={() => setFilter(f.id)}
+          onClick={() => selectFilter(f.id)}
           aria-pressed={filter === f.id}
           className={`shrink-0 rounded-full px-3 py-1 text-xs ${
             filter === f.id ? 'bg-slate-900 font-semibold text-white' : 'bg-slate-100 font-medium text-slate-600'
@@ -667,11 +672,11 @@ export default function CanvasView() {
             <ArrowLeft className="h-4 w-4" />
           </button>
         ) : (
-          <Link href="/" aria-label="Back to tasks" title="Back to tasks" className={backClass}>
+          <Link hidden={load === 'ready' && !!search} href="/" aria-label="Back to tasks" title="Back to tasks" className={backClass}>
             <ArrowLeft className="h-4 w-4" />
           </Link>
         )}
-        <div className="flex min-w-0 items-center gap-1.5 text-sm">
+        <div hidden={load === 'ready' && !!search} className="flex min-w-0 items-center gap-1.5 text-sm">
           {load === 'ready' ? (
             <button
               type="button"
@@ -694,6 +699,18 @@ export default function CanvasView() {
           )}
         </div>
 
+        {load === 'ready' && search && (
+          <CanvasSearch appliedQuery={query} inputRef={searchInput} count={visible.length} onQuery={changeQuery} onClose={closeSearch} />
+        )}
+
+        {load === 'loading' && (
+          <div aria-hidden="true" className="flex flex-1 items-center justify-end gap-2 motion-safe:animate-pulse">
+            <div className="mx-auto hidden h-8 w-64 rounded-xl bg-tray sm:block" />
+            <div className="hidden h-8 w-20 rounded-xl bg-slate-100 sm:block" />
+            <div className="h-8 w-20 rounded-xl bg-slate-200" />
+          </div>
+        )}
+
         {load === 'signed-out' && (
           <div className="ml-auto">
             <SignInButton onSignIn={signIn} />
@@ -706,9 +723,9 @@ export default function CanvasView() {
               <button
                 key={f.id}
                 type="button"
-                onClick={() => setFilter(f.id)}
+                onClick={() => selectFilter(f.id)}
                 aria-pressed={filter === f.id}
-                className={`rounded-[9px] px-3 py-1 text-xs ${
+                className={`rounded-[9px] px-2 lg:px-3 py-1 text-xs ${
                   filter === f.id ? 'bg-white font-semibold text-slate-900 shadow-xs' : 'font-medium text-slate-500 hover:text-slate-800'
                 }`}
               >
@@ -718,8 +735,20 @@ export default function CanvasView() {
           </div>
         )}
 
-        {load === 'ready' && (
+        {load === 'ready' && !search && (
           <div className="relative ml-auto flex items-center gap-2 sm:ml-0">
+            <button
+              ref={searchButton}
+              type="button"
+              aria-label="Search canvas"
+              aria-keyshortcuts="Meta+k Control+k"
+              title="Search canvas (⌘K / Ctrl+K)"
+              onClick={openSearch}
+              disabled={adding}
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+            >
+              <Search className="size-4" />
+            </button>
             <button
               type="button"
               onClick={addSection}
@@ -727,7 +756,7 @@ export default function CanvasView() {
               className="btn-paper inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium"
             >
               <SquareDashed className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Section</span>
+              <span className="hidden md:inline">Section</span>
             </button>
             <button
               type="button"
@@ -808,7 +837,7 @@ export default function CanvasView() {
           </p>
         )}
 
-        {load === 'loading' && <p className="p-6 text-sm text-slate-500">Loading your canvas…</p>}
+        {load === 'loading' && <CanvasSkeleton />}
 
         {load === 'failed' && (
           <p className="p-6 text-sm text-slate-500">
@@ -849,12 +878,12 @@ export default function CanvasView() {
 
         {load === 'ready' && isPhone && (
           <PhoneCanvas
-            sections={sections}
+            sections={visibleSections}
+            allSections={sections}
             tilesBySection={tilesBySection}
-            looseTiles={looseTiles}
             openId={phoneOpen}
             renamingId={renamingId}
-            filterBar={filterPills}
+            filterBar={<>{filterPills}{noResults}</>}
             onOpenChange={setPhoneOpen}
             onOpen={openTile}
             onMoveTo={moveToSection}
@@ -872,9 +901,10 @@ export default function CanvasView() {
           <>
             <CanvasBoard
               ref={boardRef}
-              sections={sections}
+              filter={filter}
+              searchQuery={search ? query : null}
+              sections={visibleSections}
               tilesBySection={tilesBySection}
-              looseTiles={looseTiles}
               focusId={focusId}
               renamingId={renamingId}
               onFocus={onFocus}
@@ -890,7 +920,9 @@ export default function CanvasView() {
               onDelete={deleteTile}
             />
 
-            {sections.length === 0 && looseTiles.length === 0 && (
+            {noResults && <div className="absolute inset-x-0 top-1/2 -translate-y-1/2">{noResults}</div>}
+
+            {!filtering && sections.length === 0 && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <p className="text-sm text-slate-500">Add a link, or a section to group links in.</p>
               </div>
