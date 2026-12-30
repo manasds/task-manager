@@ -1,6 +1,6 @@
 // Settings, sign-in and the Tasky API, shared by the popup and the background worker.
 
-export const DEFAULT_BASE = 'https://tasky.manasbuilds.me';
+export const DEFAULT_BASE = 'https://tasky.manasdubey.com';
 
 /** Addresses the manifest already grants; any other Tasky address asks for permission first. */
 export const BUILT_IN_BASES = [DEFAULT_BASE, 'http://localhost:3000'];

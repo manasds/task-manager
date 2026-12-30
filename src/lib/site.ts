@@ -1,17 +1,17 @@
 // What search engines, link previews and AI answer engines are told about the Tasky web app.
-// Marketing, feature guides and FAQ live on the canonical landing site: https://trytasky.manasbuilds.me/.
+// Marketing, feature guides and FAQ live on the canonical landing site: https://trytasky.manasdubey.com/.
 
 /** The live web app origin. Previews and local copies still point canonical links here. */
-export const SITE_URL = 'https://tasky.manasbuilds.me';
+export const SITE_URL = 'https://tasky.manasdubey.com';
 
 /** The canonical marketing and documentation site for Tasky. */
-export const LANDING_URL = 'https://trytasky.manasbuilds.me';
+export const LANDING_URL = 'https://trytasky.manasdubey.com';
 
 export const SITE_NAME = 'Tasky';
 
 export const SITE_AUTHOR = {
   name: 'Manas',
-  url: 'https://www.manasbuilds.me',
+  url: 'https://www.manasdubey.com',
 } as const;
 
 export const SITE_TITLE = 'Tasky – Free Daily Planner, Kanban Board & Focus Timer';
@@ -56,7 +56,7 @@ export const LANDING_LINKS = [
 
 /**
  * Root JSON-LD graph for the app origin.
- * Uses the same canonical @id as trytasky.manasbuilds.me so search and answer engines
+ * Uses the same canonical @id as trytasky.manasdubey.com so search and answer engines
  * resolve the landing site and the live app as one Tasky entity.
  */
 export function buildHomeJsonLd() {

@@ -1,16 +1,16 @@
 # Tasky (Web App)
 
-> This is the live Tasky web application. For the canonical product overview, feature guides, FAQ and full LLM documentation, see https://trytasky.manasbuilds.me/.
+> This is the live Tasky web application. For the canonical product overview, feature guides, FAQ and full LLM documentation, see https://trytasky.manasdubey.com/.
 
-- Product site: https://trytasky.manasbuilds.me/
-- Live app: https://tasky.manasbuilds.me/
-- Full LLM documentation: https://trytasky.manasbuilds.me/llms-full.txt
+- Product site: https://trytasky.manasdubey.com/
+- Live app: https://tasky.manasdubey.com/
+- Full LLM documentation: https://trytasky.manasdubey.com/llms-full.txt
 
 ## Key guides on the canonical site
 
-- [Features](https://trytasky.manasbuilds.me/features/): Kanban board, weekly time-blocking calendar, focus timer, Build vs Learn analytics, Canvas and offline PWA.
-- [Focus Timer](https://trytasky.manasbuilds.me/focus-timer/): Task-attached focus timer, automatic time logging, daily focus goal and streak.
-- [Time Blocking](https://trytasky.manasbuilds.me/time-blocking/): Weekly calendar time-blocking connected directly to the task board.
-- [Kanban Board](https://trytasky.manasbuilds.me/kanban-board/): Four-column personal kanban workflow (To do, Doing, Done, Parking) usable with no login.
-- [Read-Later Canvas](https://trytasky.manasbuilds.me/canvas/): Visual bookmark board, Tasky Saver Chromium extension and Android share sheet.
-- [FAQ](https://trytasky.manasbuilds.me/faq/): Free pricing, guest mode vs Google sync, offline PWA mode and JSON export.
+- [Features](https://trytasky.manasdubey.com/features/): Kanban board, weekly time-blocking calendar, focus timer, Build vs Learn analytics, Canvas and offline PWA.
+- [Focus Timer](https://trytasky.manasdubey.com/focus-timer/): Task-attached focus timer, automatic time logging, daily focus goal and streak.
+- [Time Blocking](https://trytasky.manasdubey.com/time-blocking/): Weekly calendar time-blocking connected directly to the task board.
+- [Kanban Board](https://trytasky.manasdubey.com/kanban-board/): Four-column personal kanban workflow (To do, Doing, Done, Parking) usable with no login.
+- [Read-Later Canvas](https://trytasky.manasdubey.com/canvas/): Visual bookmark board, Tasky Saver Chromium extension and Android share sheet.
+- [FAQ](https://trytasky.manasdubey.com/faq/): Free pricing, guest mode vs Google sync, offline PWA mode and JSON export.
