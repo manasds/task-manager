@@ -260,7 +260,7 @@ $('base-form').addEventListener('submit', async e => {
   try {
     origin = new URL($('base').value.trim()).origin;
   } catch {
-    say('Enter a full address, like https://tasky.manasbuilds.me');
+    say('Enter a full address, like https://tasky.manasdubey.com');
 
     return;
   }

@@ -32,7 +32,7 @@
     "scripting"
   ],
   "host_permissions": [
-    "https://tasky.manasbuilds.me/*",
+    "https://tasky.manasdubey.com/*",
     "http://localhost:3000/*"
   ],
   "optional_host_permissions": [
