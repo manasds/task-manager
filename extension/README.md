@@ -20,5 +20,5 @@ A copy published to the Chrome Web Store gets a different id: add it to `TASKY_E
 
 ## Using a local Tasky
 
-The extension talks to `https://tasky.manasbuilds.me`. To use `http://localhost:3000` (or any other address), open
+The extension talks to `https://tasky.manasdubey.com`. To use `http://localhost:3000` (or any other address), open
 the popup while signed out, expand **Tasky address**, enter it and click **Use**, then sign in.

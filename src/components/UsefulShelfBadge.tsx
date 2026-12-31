@@ -1,7 +1,7 @@
 export function UsefulShelfBadge() {
   return (
     <a
-      href="https://usefulshelf.co/?utm_source=tasky.manasbuilds.me&amp;utm_medium=referral&amp;utm_campaign=badge&amp;utm_content=lime"
+      href="https://usefulshelf.co/?utm_source=tasky.manasdubey.com&amp;utm_medium=referral&amp;utm_campaign=badge&amp;utm_content=lime"
       target="_blank"
       rel="nofollow noopener"
       className="inline-block transition-opacity hover:opacity-90"

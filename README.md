@@ -2,13 +2,13 @@
 
 Tasky is a free offline task manager with a personal Kanban board, a weekly time-blocking calendar, and a focus timer that logs time to each task.
 
-- [Open Tasky](https://tasky.manasbuilds.me)
-- [Tasky landing page and feature guides](https://trytasky.manasbuilds.me/)
-- [Tasky portfolio project](https://www.manasbuilds.me/projects/tasky)
+- [Open Tasky](https://tasky.manasdubey.com)
+- [Tasky landing page and feature guides](https://trytasky.manasdubey.com/)
+- [Tasky portfolio project](https://www.manasdubey.com/projects/tasky)
 
 ## Connect an agent
 
-Open **Account → Agent access** at `/agents` and copy the server URL. The production URL is `https://tasky.manasbuilds.me/api/mcp`. Choose Streamable HTTP in your client.
+Open **Account → Agent access** at `/agents` and copy the server URL. The production URL is `https://tasky.manasdubey.com/api/mcp`. Choose Streamable HTTP in your client.
 
 - For OAuth, start the connection from the client, sign in with Google and check the destination and permissions before approving. Tasky supports dynamic registration, authorization code with S256 PKCE and refresh tokens with `offline_access`. Request the matching read scope with each write scope.
 - For a bot or client with custom headers, open **Advanced settings**, create a personal key and store it in the client's secret manager. Send `Authorization: Bearer <key>`. Keys start read-only, expire in 90 days and are shown once. Write access includes deletion. Revoke keys and OAuth connections on the same page.

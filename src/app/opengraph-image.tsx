@@ -100,7 +100,7 @@ export default async function OpenGraphImage() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', fontFamily: 'Geist Mono', fontSize: 21, color: '#9f9fa9' }}>tasky.manasbuilds.me</div>
+          <div style={{ display: 'flex', fontFamily: 'Geist Mono', fontSize: 21, color: '#9f9fa9' }}>tasky.manasdubey.com</div>
         </div>
 
         <div

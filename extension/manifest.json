@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Tasky Saver",
   "description": "Save the page you're on, or any link, to your Tasky canvas.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0WuOUafIkzkHtJ6ZNzeTUTh0vEuUZ2lMnCTLC/7/KaYuUUQCN7/238WsB+vaB/2LrF8G8ObNYW/I5xKos+09iaNjXncxzNBMZVvWhqQk2lroh263d495z/iNZZ0ANh6/rNrl6tuhGUHrPAoqZgIiPK1+fB7Q5XotH1xQ8vqE3zSwQRHL0aw4J/YXmCdtImfYhwGTz+4zol1O3fLrFRYklli9qKv/ZSLMjhlWi8TdbqIjNjdU5TTSs/Wx9VTYicBhuhu/HqM+G+d5Ef02f3GgOsgfhw4iNL+PDrBnDFN1sZy1J3wDqJQtRhM/LTYsnM9VcxscKnULiIgf9GN6ALYurwIDAQAB",
   "icons": {
     "16": "icons/16.png",
@@ -32,7 +32,7 @@
     "scripting"
   ],
   "host_permissions": [
-    "https://tasky.manasbuilds.me/*",
+    "https://tasky.manasdubey.com/*",
     "http://localhost:3000/*"
   ],
   "optional_host_permissions": [

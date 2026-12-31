@@ -1,6 +1,6 @@
 // Settings, sign-in and the Tasky API, shared by the popup and the background worker.
 
-export const DEFAULT_BASE = 'https://tasky.manasbuilds.me';
+export const DEFAULT_BASE = 'https://tasky.manasdubey.com';
 
 /** Addresses the manifest already grants; any other Tasky address asks for permission first. */
 export const BUILT_IN_BASES = [DEFAULT_BASE, 'http://localhost:3000'];
@@ -9,8 +9,16 @@ export const BUILT_IN_BASES = [DEFAULT_BASE, 'http://localhost:3000'];
 export async function getSettings() {
   const s = await chrome.storage.local.get(['base', 'token', 'lastSection', 'sections']);
 
+  // Older installs may have stored the previous host or used it implicitly.
+  // Never reuse its credentials when moving to the new origin.
+  if (!s.base || /^https?:\/\/tasky\.manasbuilds\.me(?::\d+)?(?:\/|$)/i.test(s.base)) {
+    const migrated = { base: DEFAULT_BASE, token: null, lastSection: null, sections: [] };
+    await setSettings(migrated);
+    return migrated;
+  }
+
   return {
-    base: s.base || DEFAULT_BASE,
+    base: s.base,
     token: s.token || null,
     lastSection: s.lastSection || null,
     sections: Array.isArray(s.sections) ? s.sections : null,
